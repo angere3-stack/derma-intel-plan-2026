@@ -1,0 +1,20 @@
+# 병원 내부 자료: 공개 저장소에 올리지 않는다
+내부자료/
+app/수가표.txt
+*.pdf
+*.xlsx
+data/
+
+# 인증키와 비밀번호
+.env
+.env.*
+*.pem
+*.key
+
+# 실행하면 다시 생기는 것
+.venv/
+__pycache__/
+.pytest_cache/
+*.log
+*.zip
+.DS_Store
