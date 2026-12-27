@@ -145,7 +145,9 @@ def test_homepage_flow(fresh):
 
 def test_new_text_is_grouped(fresh):
     only_uni(fresh); watch.homes(); again()
-    fake.STATE["extra"] = "<p>필러 1cc 150,000원</p><p>인모드 40,000원</p><img src='/img/new.jpg'>"
+    fake.STATE["extra"] = "<p>오늘 천호점의 진료시간은 21:00 까지입니다.</p>"; watch.homes()
+    assert waiting() == []                                                       # 날마다 저절로 바뀌는 줄은 알리지 않는다
+    again(); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p><p>인모드 40,000원</p><img src='/img/new.jpg'>"
     watch.homes()
     w = waiting()
     assert len(w) == 1 and w[0]["항목"] == "홈페이지 문구" and "필러 1cc 150,000원" in w[0]["새값"] and json.loads(w[0]["자료"])["그림"] == 1

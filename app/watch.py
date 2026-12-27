@@ -291,7 +291,7 @@ def clinic(c):
                 u = urljoin(url, href).split("#")[0]
                 if urlsplit(u).netloc == urlsplit(home).netloc and (MENU.search(name) or MENU.search(href)) and not FILES.search(urlsplit(u).path) and u not in todo + seen and len(todo) < 3: todo.append(u)
         pages.append(got)
-        keep = [re.sub(r"\bD\s*-\s*\d+|\d+:\d\d:\d\d", "", s)[:140] for s in text if money(s) or PERIOD.search(s) or re.search(r"진료|휴진|점심", s) and re.search(r"\d", s)]
+        keep = [re.sub(r"\bD\s*-\s*\d+|\d+:\d\d:\d\d", "", s)[:140] for s in text if not s.startswith("오늘") and (money(s) or PERIOD.search(s) or re.search(r"진료|휴진|점심", s) and re.search(r"\d", s))]      # '오늘 진료시간은 …'은 날마다 저절로 바뀐다
         keep = list(dict.fromkeys(keep))[:400]
         if old and old["줄"] is not None:
             a, b = json.loads(old["줄"]), json.loads(old["그림"] or "[]")
