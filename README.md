@@ -1,0 +1,1 @@
+# derma-intel-plan-2026
