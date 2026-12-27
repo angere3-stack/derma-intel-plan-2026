@@ -38,7 +38,7 @@ def test_foreign_requests_refused(web):
 
 
 def test_survey_button(web):
-    db.run("UPDATE 병원 SET 자동확인=0 WHERE 병원ID<>'uni'"); db.run("UPDATE 병원 SET 홈페이지=? WHERE 병원ID='uni'", fake.start() + "/")
+    db.run("UPDATE 병원 SET 자동확인=0 WHERE 병원ID<>'uni'"); db.run("UPDATE 병원 SET 홈페이지=?, 감시주소=NULL WHERE 병원ID='uni'", fake.start() + "/")
     db.put("키_서울", "good"); db.put("키_공공", "good+key==")
     assert web.do("조사").json["끝"] == ""
     for _ in range(100):

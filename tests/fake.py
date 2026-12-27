@@ -52,7 +52,7 @@ def home():
     return f"""<html><head><meta charset='utf-8'><title>유앤아이</title><script>var x='99,000원';</script></head><body><nav><a href='/event'>이달의 이벤트</a><a href='/about'>소개</a></nav>
     <h1>12월 이벤트</h1><p>이벤트 기간 {p} · VAT 별도</p><ul>
     <li><a><span>주름보톡스 1부위 (국산)</span> <b>{e:,}</b>원 <del>{r:,}원</del></a></li><li><div>국산 턱보톡스 50U</div><div><del>25,000</del></div><div>15,000</div></li>
-    <li><p>[첫방문] 스킨보톡스 얼굴 전체 2cc</p><strong>2.9만원</strong></li><li><p>슈링크 유니버스 300샷 + 리쥬란 HB PLUS 1cc</p><p>200,000원</p></li></ul>
+    <li><p>스킨보톡스 얼굴전체 (국산)</p><strong>6만원</strong></li><li><p>[첫방문] 스킨보톡스 얼굴 전체 2cc</p><strong>2.9만원</strong></li><li><p>슈링크 유니버스 300샷 + 리쥬란 HB PLUS 1cc</p><p>200,000원</p></li></ul>
     <p>진료시간 평일 10:30 - 20:30 / 토,일 10:00 - 17:00 {'가나다라마바사아자차카타파하' * 20}</p>{STATE['extra'] if STATE['extra'] != 'open' else ''}<img src='/img/a.jpg'></body></html>"""
 
 
@@ -87,7 +87,7 @@ class Fake(BaseHTTPRequestHandler):
             return self.reply({"header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE"}, "body": {"items": allrows[(page - 1) * size:page * size], "totalCount": len(allrows)}})
         if path == "/lookup":
             ids = [int(i) for i in q["id"][0].split(",")]
-            return self.reply({"results": [dict(trackId=i, trackName=n, averageUserRating=r + 0.0123, userRatingCount=c + STATE["apps"], primaryGenreId=6020, primaryGenreName="의료", currentVersionReleaseDate="2026-12-20T00:00:00Z") for i, n, r, c in APPS if i in ids]})
+            return self.reply({"results": [dict(trackId=i, trackName=n, averageUserRating=r + 0.0123, userRatingCount=c + STATE["apps"], primaryGenreId=6020, primaryGenreName="Medical", currentVersionReleaseDate="2026-12-20T00:00:00Z") for i, n, r, c in APPS if i in ids]})
         if path == "/search": return self.reply({"results": [dict(trackId=i, trackName=n, userRatingCount=c, primaryGenreName="의료") for i, n, r, c in APPS if q["term"][0] in n]})
         if path.startswith("/kr/rss"): return self.reply({"feed": {"entry": [{"id": {"attributes": {"im:id": str(i)}}} for i in (1, 2, 1035105027, 4, 5, 6, 1228558605, 8, 757934825)]}})
         if path == "/v1/search/blog.json": return self.reply({"total": 1200, "items": [{"postdate": "20261220"}] * 37 + [{"postdate": "20261001"}] * 20})

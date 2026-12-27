@@ -268,6 +268,7 @@ def 병원저장(d):
         db.add("병원", 병원ID=cid, 이름=d["이름"].strip()[:40], 짧은이름=re.sub(r"(피부과)?의원.*", "", d["이름"].strip())[:12] or d["이름"][:12], 순서=99)
     home = link(d.get("홈페이지"))
     if d.get("자동확인") and not home: raise Stop("자동으로 확인하려면 홈페이지 주소가 필요합니다")
+    db.run("UPDATE 병원 SET 감시주소=NULL WHERE 병원ID=? AND 홈페이지 IS NOT ?", cid, home)      # 홈페이지가 바뀌면 미리 정해 둔 가격 페이지도 버린다
     db.run("UPDATE 병원 SET 묶음=?, 주소=?, 전화=?, 홈페이지=?, 자동확인=?, 비교=? WHERE 병원ID=?", d.get("묶음") if d.get("묶음") in ("우리", "미용 의원", "피부과 전문의") else "미용 의원",
            (d.get("주소") or "")[:80], re.sub(r"[^\d-]", "", d.get("전화") or ""), home, int(bool(d.get("자동확인"))), 1 if cid == rules.ME else int(d.get("비교", True)), cid)
     db.run("DELETE FROM 페이지 WHERE 병원ID=? AND 결과<>'확인'", cid)

@@ -149,6 +149,10 @@ def spots(force=False, only=None):
 
 
 # ── 3. 유명 앱: 애플 앱스토어 공식 조회 ─────────────────────────────────
+GENRE = {6000: "비즈니스", 6002: "유틸리티", 6005: "소셜 네트워킹", 6012: "라이프스타일", 6013: "건강 및 피트니스", 6017: "교육", 6020: "의료", 6023: "음식 및 음료", 6024: "쇼핑"}
+genre = lambda a: GENRE.get(a.get("primaryGenreId"), a.get("primaryGenreName"))
+
+
 def apps():
     mine = {a["앱ID"]: a["이름"] for a in db.rows("SELECT * FROM 앱 ORDER BY 순서")}
     if not mine: raise Skip("더보기에서 앱을 추가하면 볼 수 있습니다")
@@ -161,14 +165,14 @@ def apps():
             try: charts[g] = [int(e["id"]["attributes"]["im:id"]) for e in fetch(f"{ITUNES}/kr/rss/topfreeapplications/limit=100/genre={g}/json").json()["feed"].get("entry", [])]
             except Exception: charts[g] = None                       # 순위를 못 받아도 평점은 쓴다
         rank = charts[g].index(a["trackId"]) + 1 if charts[g] and a["trackId"] in charts[g] else None
-        db.add("앱기록", 앱ID=a["trackId"], 시각=db.stamp(), 평점=round(a.get("averageUserRating") or 0, 2), 평가수=a.get("userRatingCount"), 순위=rank, 분야=a.get("primaryGenreName"), 갱신일=(a.get("currentVersionReleaseDate") or "")[:10], 제목=a.get("trackName"))
+        db.add("앱기록", 앱ID=a["trackId"], 시각=db.stamp(), 평점=round(a.get("averageUserRating") or 0, 2), 평가수=a.get("userRatingCount"), 순위=rank, 분야=genre(a), 갱신일=(a.get("currentVersionReleaseDate") or "")[:10], 제목=a.get("trackName"))
     if not found: raise RuntimeError("앱스토어에서 앱을 찾지 못했습니다")
     return f"앱 {len(found)}개 평가 확인"
 
 
 def find_app(word):
     r = fetch(f"{ITUNES}/search", params=dict(term=word, country="kr", entity="software", limit=8))
-    return [dict(앱ID=a["trackId"], 이름=a["trackName"], 평가수=a.get("userRatingCount"), 분야=a.get("primaryGenreName")) for a in r.json().get("results", [])]
+    return [dict(앱ID=a["trackId"], 이름=a["trackName"], 평가수=a.get("userRatingCount"), 분야=genre(a)) for a in r.json().get("results", [])]
 
 
 # ── 4. 네이버: 블로그 글 수와 검색 관심도 (선택) ───────────────────────────

@@ -27,15 +27,16 @@ def test_holiday(): assert rules.holiday(datetime(2027, 1, 1).date()) == "신정
 
 
 def test_prices_and_sentences(fresh):
+    db.add("가격", 병원ID="toxnfill", 시술ID="jaw", 이벤트가=29000, VAT="별도", 종료일="2026-11-30", 확인일="2026-12-27")
     b = rules.everything()
     p = {x["id"]: x for x in b["가격"]}
     assert p["wrinkle"]["멜로우"]["값"] == 22000 and p["shurink"]["멜로우"]["값"] == 165000 and p["armpit"]["멜로우"]["값"] == 22000      # 예시 수가표에 VAT 10%와 곱하기를 적용한 값
-    assert [(r["이름"], r["낮"], r["높"]) for r in p["wrinkle"]["목록"]] == [("닥터에버스", 8900, 9790), ("유앤아이", 10890, 10890), ("리즈온", 19000, 20900)]
-    assert p["wrinkle"]["통계"]["순위"] == 1 and p["wrinkle"]["통계"]["중간"] == [10890, 10890]
+    assert [(r["이름"], r["낮"], r["높"]) for r in p["wrinkle"]["목록"]] == [("유앤아이", 10890, 10890), ("닥터에버스", 20900, 20900), ("리즈온", 20900, 20900), ("톡스앤필", 36300, 36300)]
+    assert p["wrinkle"]["통계"]["순위"] == 2 and p["wrinkle"]["통계"]["중간"] == [20900, 20900]
     assert next(r for r in p["jaw"]["목록"] if r["이름"] == "톡스앤필")["상태"] == "끝남"        # 11월 30일에 끝난 이벤트는 비교에서 뺀다
     text = [s["문장"] for s in b["문장"]]
     assert "오늘 19:00 마감 뒤에도 주변 9곳이 진료합니다." in text
-    assert "유앤아이 이벤트 가격 6개가 2일 뒤(12월 31일) 끝납니다." in text
+    assert "유앤아이 이벤트 가격 11개가 2일 뒤(12월 31일) 끝납니다." in text
     assert all(s["근거"] or s["규칙"] == 1 for s in b["문장"])
     assert not any("undefined" in t or "None" in t or "nan" in t for t in text)
 
@@ -65,9 +66,54 @@ def test_text_tools():
     assert (watch.vat_of(["VAT 별도"]), watch.vat_of(["부가세 포함 가격"]), watch.vat_of(["가격표"])) == ("별도", "포함", "미표기")
 
 
+# 실제 홈페이지 네 곳의 짜임새를 본뜬 상품 칸. 가격은 지어낸 값이다
+BOX = "<li class='price_box'><div><p>{0}</p></div><div><p><span>{1}</span>원</p><p><span>{2}</span>원</p></div><div><p>{3}</p></div></li>"
+NAME_BELOW = "<p>이벤트 기간 : 2026.12.01 ~ 2026.12.31</p><p>※ VAT 별도</p><ul><li>전체보기</li><li>첫방문 이벤트</li><li>20주년 이벤트</li><li>리프팅</li><li>제모</li></ul><ul>" + "".join(BOX.format(*r) for r in (
+    ("첫방문 이벤트_쁘띠", "4,000", "2,000", "주름보톡스 1부위 (국산)"), ("첫방문 이벤트_쁘띠", "16,000", "8,000", "턱보톡스 50U (국산)"), ("국산 보톡스", "20,000", "10,000", "주름보톡스 1부위 (국산)"),
+    ("독일산 보톡스", "9,000", "7,000", "주름보톡스 1부위 (독일산)"), ("국산 보톡스", "26,000", "16,000", "턱보톡스 50U (국산)"), ("리프팅 특가", "190,000", "99,000", "슈링크 유니버스 300샷 + 주름보톡스 3부위"),
+    ("슈링크 유니버스", "180,000", "95,000", "슈링크 유니버스 300샷"), ("울쎄라", "900,000", "500,000", "울쎄라 모공삭제 패키지 I"), ("윤곽 관리", "300,000", "7,000", "#사각턱개선 #브이라인 50유닛"),
+    ("리쥬란 스킨부스터", "90,000", "40,000", "리쥬란 스킨부스터 (MTS) 2cc"), ("리쥬란 힐러", "350,000", "180,000", "리쥬란 힐러 2cc 1회"), ("쥬베룩 볼륨", "330,000", "170,000", "쥬베룩 볼륨 2cc 1회"),
+    ("여성 상체 제모", "19,000", "9,900", "겨드랑이 or 인중 3회 체험가"), ("남성 상체 제모", "9,000", "3,000", "겨드랑이 3회 체험가"))) + "</ul>"
+ROW = "<label><div><input type='checkbox'><span>{0}</span></div><div><span>{1}만</span><span>{2}원</span></div></label>"
+GROUP = lambda name, desc, *rows: f"<div class='item-group'><div><span>{name}</span></div><div>{desc}</div><div>{''.join(ROW.format(*r) for r in rows)}</div></div>"
+TITLE_ABOVE = "<p>26.12.01~26.12.31 | VAT 별도</p><div><h2>보톡스</h2>" + GROUP("주름보톡스 1부위당", "표정주름 완화+탄력까지", ("국산", "2.2", "19,000"), ("국산 프리미엄", "3.4", "29,000"), ("독일산/영국산", "4.5", "15,000")) + GROUP("쥬베룩 볼륨 1병(8cc)", "자연스러운 볼륨", ("1회", "58", "500,000"), ("3회", "152", "1,300,000")) \
+    + "</div><div><h2>레이저 제모</h2><div><h3>여성 제모 (5회 기준)</h3>" + GROUP("겨드랑이", "", ("1회", "0.6", "5,000"), ("5회", "2.4", "20,000")) + "</div><div><h3>남성 제모 (5회 기준)</h3>" + GROUP("겨드랑이", "", ("5회", "1.2", "10,000")) + "</div></div>"
+EVENT = lambda name, when, old, new: f"<div><div><p><span>{name}</span> <a>자세히 보기 -></a></p><p>{when}</p><div><del>{old}원</del><div><b>{new}</b><span>원</span></div></div></div><div><button>시술 담기</button><button>선택 취소</button></div></div>"
+WITH_BUTTONS = "<p>부가세 10% 별도</p>" + EVENT("[EVENT] [국산] 턱 톡신 50U", "", "55,000", "29,000") + EVENT("[EVENT] [국산] 주름 톡신 1부위", "12월11일 ~ 12월31일", "59,000", "35,000") + EVENT("[EVENT] 슈링크 300샷", "11월13일 ~ 11월30일", "300,000", "50,000") \
+    + "<ul><li><a><b>리쥬란힐러</b><p>229,000 원 부터</p></a></li></ul><div><p>오리지날 리쥬란힐러 1CC</p><p>229,000원</p></div><div><p>오리지날 리쥬란힐러2cc</p><p>390,000원</p></div>"
+SLIDE = lambda group, name, new, old, text: f"<div><div><div>{group}</div><div>{name}</div><div><dl><dd><div>{new}만원</div><div>{old}만원</div></dd></dl></div><div>{text}</div></div></div>"
+SLIDES = "<div>" + SLIDE("톡신 이벤트", "턱보톡스(국산) 50단위", "2.9", "5.5", "V라인 마무리까지") + SLIDE("톡신 이벤트", "국산 나비존 스킨보톡스", "4.9", "9", "매끄러운 모공") + SLIDE("톡신 이벤트", "얼굴전체 스킨보톡스(국산)", "12.9", "25", "잔주름을 한 번에") \
+    + SLIDE("필러 이벤트", "쥬베룩볼륨 볼류마이징 1병 3회 패키지", "119", "200", "서서히 차오르는") + SLIDE("제모 이벤트", "(여)겨드랑이5회", "5", "7.5", "레이저 제모") + "</div>"
+
+
+def test_real_layouts(fresh):
+    items = db.rows("SELECT * FROM 시술")
+    def look(html, title=""):
+        got = watch.find_prices([watch.read(f"<html><head><title>{title} | 병원</title></head><body>{html}</body></html>".encode(), "https://a.kr/")], items)
+        return {k: (v["이벤트가"], v["정가"], v["조건"]) for k, v in got.items()}, got
+    a, got = look(NAME_BELOW)
+    assert a == dict(wrinkle=(10000, 20000, "첫 방문 2,000원 +VAT"), jaw=(16000, 26000, "첫 방문 8,000원 +VAT"), shurink=(95000, 180000, ""), rejuran=(180000, 350000, ""), armpit=(3300, 6333, "3회 9,900원 +VAT"))
+    assert (got["wrinkle"]["VAT"], got["wrinkle"]["종료일"], got["wrinkle"]["상품"]) == ("별도", "2026-12-31", "주름보톡스 1부위 (국산)")
+    a, got = look(TITLE_ABOVE)
+    assert a == dict(wrinkle=(19000, 22000, ""), volume1=(500000, 580000, ""), volume3=(1300000, 1520000, ""), armpit=(4000, 4800, "5회 20,000원 +VAT")) and got["wrinkle"]["종료일"] == "2026-12-31"
+    a, got = look(WITH_BUTTONS)
+    assert a == dict(jaw=(29000, 55000, ""), wrinkle=(35000, 59000, ""), rejuran=(390000, None, ""))                     # 끝난 이벤트, '부터' 가격, 1cc는 뺀다
+    assert got["wrinkle"]["종료일"] == "2026-12-31" and got["jaw"]["종료일"] is None and got["jaw"]["VAT"] == "별도"
+    assert look(SLIDES)[0] == dict(jaw=(29000, 55000, ""), skinbotox=(129000, 250000, "용량 표시 없음"), volume3=(1190000, 2000000, ""), armpit=(10000, 15000, "5회 50,000원"))
+    row = GROUP("주름보톡스 1부위(국산)", "", ("1회", "1.7", "8,900"))
+    assert look(row, "첫방문이벤트")[0]["wrinkle"][2] == "첫 방문" and look(row + "<p>※카카오톡 플러스친구 혜택</p>", "SUPER SALE 금토이벤트")[0]["wrinkle"][2] == "카카오톡 친구·금·토"
+
+
+def test_amounts():
+    assert watch.amount("리쥬란 2cc 3회") == {"cc": {2}, "회": {3}} and watch.amount("주름보톡스 1부위당 50유닛") == {"부위": {1}, "u": {50}} and watch.amount("얼굴 개당") == {"개": {1}} and watch.amount("쥬베룩 볼륨 1앰플") == {"병": {1}}
+    assert watch.bundle("슈링크 300샷＋리쥬란") and watch.bundle("2＋1부위") and watch.bundle("V라인 패키지") and not watch.bundle("리쥬란 HB+ 1cc") and not watch.bundle("쥬베룩볼륨 1병 3회 패키지")
+    assert watch.end_of(["08월11일 ~ 08월31일"]) == "2026-08-31" and watch.end_of(["11/1~11/30", "26.12.01~26.12.31"]) == "2026-12-31"
+    assert not [n for n, p in watch.LIMIT if p.search("현금, 토스 결제") or p.search("평일/토 진료시간과 동일") or p.search("첫시술 추천")]
+
+
 def only_uni(base):
     db.run("UPDATE 병원 SET 자동확인=0")
-    db.run("UPDATE 병원 SET 자동확인=1, 홈페이지=? WHERE 병원ID='uni'", base + "/")
+    db.run("UPDATE 병원 SET 자동확인=1, 홈페이지=?, 감시주소=NULL WHERE 병원ID='uni'", base + "/")
 def again(): db.run("UPDATE 페이지 SET 확인시각='2026-12-29 10:00:00', 다음시각=NULL")
 waiting = lambda: db.rows("SELECT * FROM 변경이력 WHERE 상태='대기' ORDER BY 번호")
 now_price = lambda iid="wrinkle": next((r for p in rules.prices() if p["id"] == iid for r in p["목록"] if r["병원ID"] == "uni"), None)
@@ -84,6 +130,7 @@ def test_homepage_flow(fresh):
     again(); fake.STATE["uni"] = (8800, 19000, "1/1~1/31")
     assert "바뀐 것" in watch.homes()
     w = {r["항목"]: r for r in waiting()}
+    assert json.loads(w["국산 주름보톡스 1부위"]["자료"])["상품"] == "주름보톡스 1부위 (국산)"
     assert (w["국산 주름보톡스 1부위"]["이전값"], w["국산 주름보톡스 1부위"]["새값"]) == ("9,900원", "8,800원") and "1월" not in w["국산 주름보톡스 1부위"]["새값"]
     assert w["이벤트 기간"]["새값"].startswith("1월 31일까지 (") and w["이벤트 기간"]["이전값"] == "12월 31일까지" and now_price()["표시"] == 9900                     # 누르기 전에는 그대로
     again(); watch.homes()
@@ -139,7 +186,7 @@ def test_steps(fresh):
     assert jobs.step("위치", True) == ("성공", "천호역 500m 안 피부과 진료 18곳 · 상가 1,860곳")
     p = rules.places()[0]; assert p["병원"]["반경"]["500"]["전문의"] == 4 and p["상가"]["의원"] == 150 and p["상가"]["미용"] == 210
     assert jobs.step("앱")[0] == "성공"
-    a = rules.apps()[0]; assert (a["이름"], a["지금"]["순위"], a["지금"]["평가수"], a["지금"]["평점"]) == ("강남언니", 3, 61234, 4.81)
+    a = rules.apps()[0]; assert (a["이름"], a["지금"]["순위"], a["지금"]["평가수"], a["지금"]["평점"], a["지금"]["분야"]) == ("강남언니", 3, 61234, 4.81, "의료")
     db.put("키_네이버ID", "a"); db.put("키_네이버비밀", "b"); assert jobs.step("네이버")[0] == "성공" and rules.naver()[0]["최근글"] == 37
 
 

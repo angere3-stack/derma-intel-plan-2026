@@ -1,5 +1,6 @@
 """처음 켤 때 한 번만 넣는 초기 자료. 그 뒤에는 아이폰 화면에서 고친다.
-확인일은 모두 2026-12-27이고, 병원 정보와 가격은 공개 페이지를 검색해 옮긴 값이다."""
+확인일은 모두 2026-12-27이다. 유앤아이·닥터에버스·톡스앤필·리즈온의 가격은 그날 홈페이지에서 직접 읽은 값이고,
+나머지 병원 정보는 공개 페이지를 검색해 옮긴 값이다."""
 DAY = "2026-12-27"
 MODU = "https://www.modoodoc.com/hospital/"
 
@@ -7,9 +8,9 @@ MODU = "https://www.modoodoc.com/hospital/"
 CLINICS = f"""
 mellow|멜로우피부과의원 천호점|멜로우|우리|천호대로 1024, 4층|02-487-8733|https://litt.ly/mellowclinic|0|13:00-14:00|https://place.map.kakao.com/1157163323|
 uni|유앤아이의원|유앤아이|미용 의원|같은 건물 지하 1층|02-471-4010|https://www.chuni114.co.kr/|1||https://www.chuni114.co.kr/|금요일 휴무 여부 확인 필요 (구글 표기와 다름)
-drevers|닥터에버스의원|닥터에버스|미용 의원|같은 건물 4층|02-6956-0575|https://cheonho.drevers.com/|1|14:00-15:00|https://cheonho.drevers.com/|토요일 시간 확인 필요 (다른 자료는 10:00-17:00)
-toxnfill|톡스앤필의원|톡스앤필|미용 의원|천호대로157길 14, 14층|02-473-9599|https://www.toxnfill17.com/|1|13:00-14:00|https://www.toxnfill17.com/|토요일 마감 확인 필요 (16:30 또는 17:00)
-lizon|리즈온의원|리즈온|미용 의원|천호옛길 88, 4층||https://cheonho.lizonclinics.co.kr/branch/main/|1|13:00-14:00|https://cheonho.lizonclinics.co.kr/branch/main/|가격의 VAT 포함 여부 확인 필요
+drevers|닥터에버스의원|닥터에버스|미용 의원|같은 건물 4층|02-6956-0575|https://cheonho.drevers.com/|1|14:00-15:00|https://cheonho.drevers.com/|
+toxnfill|톡스앤필의원|톡스앤필|미용 의원|천호대로157길 14, 14층|02-472-9599|https://www.toxnfill17.com/|1|13:00-14:00|https://www.toxnfill17.com/|
+lizon|리즈온의원|리즈온|미용 의원|천호옛길 88, 4층|02-486-2929|https://cheonho.lizonclinics.co.kr/branch/main/|1|13:00-14:00|https://cheonho.lizonclinics.co.kr/branch/main/|
 maypure|메이퓨어의원|메이퓨어|미용 의원|올림픽로 626|02-472-9969||0||https://sungyesa.com/hlist/267089|일요일 진료 여부와 홈페이지 주소 확인 필요
 forever|포에버의원|포에버|미용 의원|올림픽로 622, 6층|||0|13:00-14:00|{MODU}12093/|홈페이지 주소 확인 필요
 generis|제너리스의원|제너리스|미용 의원|올림픽로 658, 2층|||0||{MODU}12796/|홈페이지 주소 확인 필요
@@ -22,7 +23,7 @@ whozwho|후즈후피부과의원|후즈후|피부과 전문의|천호대로 1015
 HOURS = """
 mellow|10:00-20:00|10:00-19:00|=|=|10:00-20:00|09:30-16:00|-
 uni|10:30-20:30|=|=|=|=|10:00-17:00|10:00-17:00
-drevers|10:30-20:30|=|=|=|=|09:30-16:00|-
+drevers|10:30-20:30|=|=|=|=|10:00-17:00|-
 toxnfill|10:30-21:00|10:30-20:30|=|=|10:30-21:00|10:00-16:30|-
 lizon|10:00-20:00|=|=|=|=|10:00-16:00|-
 maypure|10:30-20:30|=|=|=|=|10:00-17:00|-
@@ -35,49 +36,70 @@ whozwho|10:00-20:00|10:00-19:00|=|=|=|10:00-15:00|-
 
 # 시술ID | 분류 | 이름 | 기준 | 수가표 항목(분류|묶음|이름|구분, 띄어쓰기 없이) | 곱하기 | 찾는말(띄어쓰기=모두 포함, /=하나라도, !=제외)
 ITEMS = """
-wrinkle;보톡스;주름보톡스 1부위;국산;보톡스||이마|1부위·국산;1;주름보톡스 !엘러간/앨러간/제오민/코어톡스/3부위/2부위/슈링크/울쎄라
-jaw;보톡스;턱보톡스 50U;국산;보톡스||턱b(50u)|양쪽·국산;1;턱보톡스/사각턱 !엘러간/앨러간/제오민/코어톡스/100u/슈링크
-skinbotox;보톡스;스킨보톡스 2cc;국산;스킨부스터||스킨보톡스2cc|국산·1회;1;스킨보톡스 !리쥬란/엘러간/앨러간/제오민/코어톡스/4cc
-wrinkle_a;보톡스;주름보톡스 1부위;앨러간;보톡스||이마|1부위·앨러간;1;주름보톡스 엘러간/앨러간 !3부위/2부위
-shurink;리프팅;슈링크 유니버스 300샷;;리프팅||슈링크유니버스100s당|;3;슈링크 300 !울쎄라/리쥬란/600
-ulthera1;리프팅;울쎄라 100샷;;리프팅||울쎄라100s당|;1;울쎄라 100 !슈링크/리투오/300
-ulthera3;리프팅;울쎄라 300샷;;리프팅||울쎄라100s당|;3;울쎄라 300 !슈링크/리투오/티타늄
-rejuran;스킨부스터;리쥬란 힐러 2cc;1회;스킨부스터||리쥬란힐러2cc|1회;1;리쥬란 힐러 !hb/3회/아이/눈
-rejuran_hb;스킨부스터;리쥬란 HB 1cc;1회;스킨부스터||리쥬란hb1cc|1회;1;리쥬란 hb !슈링크/2cc/3회
-volume1;볼륨;쥬베룩 볼륨 1병;1회;볼륨/콜라겐||쥬베룩볼륨1병|1회;1;쥬베룩볼륨 !3회/1/2병
-volume3;볼륨;쥬베룩 볼륨 1병;3회 묶음;볼륨/콜라겐||쥬베룩볼륨1병|3회;1;쥬베룩볼륨 3회 !1/2병
-juvelook_eye;볼륨;아이 쥬베룩(눈밑);1회;볼륨/콜라겐||아이쥬베룩1병|;1;쥬베룩 눈밑/아이 !3회
-armpit;제모;여성 겨드랑이 제모 1회당;묶음 가격을 횟수로 나눔;제모||겨드랑이|5회;0.2;
-mole;점;점 제거 1개;;점||점,피지샘,쥐젖,비립종,한관종등|기본(개당);1;점빼기/점제거
+wrinkle;보톡스;주름보톡스 1부위;국산;보톡스||이마|1부위·국산;1;주름보톡스/주름톡신/바깥눈가 !엘러간/앨러간/제오민/코어톡스/독일/영국/미국/수입
+jaw;보톡스;턱보톡스 50U;국산;보톡스||턱b(50u)|양쪽·국산;1;턱보톡스/턱톡신/사각턱 !엘러간/앨러간/제오민/코어톡스/독일/영국/미국/수입/턱끝/침샘/측두근
+skinbotox;보톡스;스킨보톡스 2cc;국산;스킨부스터||스킨보톡스2cc|국산·1회;1;스킨보톡스/스킨톡신 !엘러간/앨러간/제오민/코어톡스/독일/영국/미국/수입/나비존/목주름/부분/두피
+wrinkle_a;보톡스;주름보톡스 1부위;앨러간;보톡스||이마|1부위·앨러간;1;주름보톡스/주름톡신 엘러간/앨러간
+shurink;리프팅;슈링크 유니버스 300샷;;리프팅||슈링크유니버스100s당|;3;슈링크 !아이슈링크/바디
+ulthera1;리프팅;울쎄라 100샷;;리프팅||울쎄라100s당|;1;울쎄라 !아이울쎄라/바디
+ulthera3;리프팅;울쎄라 300샷;;리프팅||울쎄라100s당|;3;울쎄라 !아이울쎄라/바디
+rejuran;스킨부스터;리쥬란 힐러 2cc;1회;스킨부스터||리쥬란힐러2cc|1회;1;리쥬란 힐러 !hb/아이/눈가/mts
+rejuran_hb;스킨부스터;리쥬란 HB 1cc;1회;스킨부스터||리쥬란hb1cc|1회;1;리쥬란 hb !아이/눈가
+volume1;볼륨;쥬베룩 볼륨 1병;1회;볼륨/콜라겐||쥬베룩볼륨1병|1회;1;쥬베룩볼륨
+volume3;볼륨;쥬베룩 볼륨 1병;3회 묶음;볼륨/콜라겐||쥬베룩볼륨1병|3회;1;쥬베룩볼륨
+juvelook_eye;볼륨;아이 쥬베룩(눈밑);1회;볼륨/콜라겐||아이쥬베룩1병|;1;쥬베룩아이/아이쥬베룩/쥬베룩눈/눈밑쥬베룩/눈가쥬베룩 !볼륨
+armpit;제모;여성 겨드랑이 제모 1회당;묶음 가격을 횟수로 나눔;제모||겨드랑이|5회;0.2;겨드랑이 제모 !남성/남자/(남)/[남]/다한증/보톡스/톡신/토닝/관리
+mole;점;점 제거 1개;;점||점,피지샘,쥐젖,비립종,한관종등|기본(개당);1;점빼기/점제거 !사마귀/혈관종/비립종/쥐젖/검버섯
 """
 
 UNI, DRE, LIZ = "https://www.chuni114.co.kr/", "https://cheonho.drevers.com/", "https://cheonho.lizonclinics.co.kr/branch/main/"
-TOX = "https://www.toxnfill17.com/m/eventServiceInfo.php"
-WATCH = {"toxnfill": TOX, "lizon": "https://cheonho.lizonclinics.co.kr/branch/sub/?mcode=0200000000"}     # 첫 화면 말고 더 볼 곳
+TOX, EVER = "https://www.toxnfill17.com/eventServiceInfo.php?c=", "https://cheonho.drevers.com/event-month-"
+TOXD = "https://www.toxnfill17.com/detail.php?c="                     # 시술별 상세 페이지. 목록 페이지의 '부터' 가격과 달리 용량이 적혀 있다
+SUB = "https://cheonho.lizonclinics.co.kr/branch/sub/?mcode="
+# 첫 화면 말고 함께 볼 가격 페이지. 여기 없는 병원은 첫 화면의 이벤트·가격 메뉴를 따라간다
+WATCH = {"uni": f"{UNI}event/", "toxnfill": " ".join([TOX] + [TOXD + x for x in ("289&i=517", "289&i=516", "292&i=19876", "295&i=539", "295&i=17271", "298&i=510")]), "lizon": f"{SUB}0200000000 {SUB}0500000000",
+         "drevers": " ".join([f"{DRE}event/welcome/"] + [f"{EVER}{x}/" for x in ("botox_filler", "elasticity_lifting", "collagen_booster", "toning_pigment", "laser-removal")])}
 # 병원ID | 시술ID | 가격 | 정가 | VAT | 조건 | 시작 | 종료 | 출처
 PRICES = f"""
-uni|wrinkle|9900|19000|별도||2026-12-01|2026-12-31|{UNI}
-uni|jaw|15000|25000|별도||2026-12-01|2026-12-31|{UNI}
-uni|skinbotox|29000|55000|별도|첫 방문, 얼굴 전체|2026-12-01|2026-12-31|{UNI}
-uni|ulthera1|250000|450000|별도|첫 방문|2026-12-01|2026-12-31|{UNI}
-uni|shurink|99000|193000|별도|주름보톡스 3부위까지 포함한 가격|2026-12-01|2026-12-31|{UNI}
-uni|armpit|3300||별도|3회 9,900원, 인중 포함|2026-12-01|2026-12-31|{UNI}
-drevers|wrinkle|8900||미표기|카카오톡 친구||2026-12-31|{DRE}
-drevers|jaw|14000||미표기|평일, 카카오톡 예약|||{DRE}
-drevers|mole|10000||미표기|점빼기 1회 가격. 개수 확인 필요|||{DRE}
-lizon|wrinkle|19000||미표기|제조사 확인 필요|||{LIZ}
-lizon|jaw|29000|55000|미표기||||{LIZ}
-lizon|shurink|160000||미표기||||{LIZ}
-lizon|ulthera3|890000||미표기|울쎄라 프라임|||{LIZ}
-lizon|volume1|490000|800000|미표기||||{LIZ}
-lizon|volume3|1190000||미표기||||{LIZ}
-lizon|juvelook_eye|290000||미표기|용량 확인 필요|||{LIZ}
-lizon|rejuran|180000||미표기|최저가 표시. 용량 확인 필요|||{LIZ}
-toxnfill|jaw|29000||미표기|||2026-11-30|{TOX}
-toxnfill|wrinkle_a|65000||미표기|이벤트 기간 확인 필요|||{TOX}
-toxnfill|ulthera1|390000||미표기|울쎄라 프라임. 이벤트 기간 확인 필요|||{TOX}
-toxnfill|rejuran_hb|190000||미표기|HB 플러스. 이벤트 기간 확인 필요|||{TOX}
-toxnfill|armpit|15800||미표기|5회 79,000원. 이벤트 기간 확인 필요|||{TOX}
+uni|wrinkle|9900|19000|별도|첫 방문 1,900원 +VAT|2026-12-01|2026-12-31|{UNI}
+uni|jaw|15000|25000|별도|첫 방문 7,900원 +VAT|2026-12-01|2026-12-31|{UNI}
+uni|skinbotox|60000|110000|별도|첫 방문 29,000원 +VAT, 용량 표시 없음|2026-12-01|2026-12-31|{UNI}
+uni|shurink|95000|180000|별도|첫 방문 69,000원 +VAT|2026-12-01|2026-12-31|{UNI}
+uni|ulthera1|269000|530000|별도|첫 방문 250,000원 +VAT|2026-12-01|2026-12-31|{UNI}
+uni|ulthera3|1090000|2000000|별도||2026-12-01|2026-12-31|{UNI}
+uni|rejuran|185000|350000|별도||2026-12-01|2026-12-31|{UNI}
+uni|rejuran_hb|140000|250000|별도||2026-12-01|2026-12-31|{UNI}
+uni|juvelook_eye|230000|450000|별도||2026-12-01|2026-12-31|{UNI}
+uni|armpit|3300|6333|별도|3회 9,900원 +VAT|2026-12-01|2026-12-31|{UNI}
+uni|mole|9900|15000|별도||2026-12-01|2026-12-31|{UNI}
+drevers|wrinkle|19000|22300|별도|첫 방문·카카오톡 친구 8,900원 +VAT|2026-12-01|2026-12-31|{EVER}botox_filler/
+drevers|jaw|29000|34100|별도|첫 방문·카카오톡 친구 15,000원 +VAT|2026-12-01|2026-12-31|{EVER}botox_filler/
+drevers|skinbotox|99000|116400|별도|용량 표시 없음|2026-12-01|2026-12-31|{EVER}botox_filler/
+drevers|shurink|109000|128200|별도||2026-12-01|2026-12-31|{EVER}elasticity_lifting/
+drevers|ulthera1|400000|470500|별도||2026-12-01|2026-12-31|{EVER}elasticity_lifting/
+drevers|ulthera3|790000|1549000|별도|첫 방문·카카오톡 친구|2026-12-01|2026-12-31|{DRE}event/welcome/
+drevers|volume1|500000|588200|별도||2026-12-01|2026-12-31|{EVER}collagen_booster/
+drevers|volume3|1300000|1529400|별도||2026-12-01|2026-12-31|{EVER}collagen_booster/
+drevers|juvelook_eye|350000|411700|별도||2026-12-01|2026-12-31|{EVER}collagen_booster/
+drevers|armpit|4000|4700|별도|5회 20,000원 +VAT|2026-12-01|2026-12-31|{EVER}laser-removal/
+drevers|mole|10000|11700|별도||2026-12-01|2026-12-31|{EVER}toning_pigment/
+toxnfill|wrinkle|33000||별도||||{TOXD}289&i=517
+toxnfill|jaw|29000|55000|별도||||{TOX}
+toxnfill|wrinkle_a|65000|110000|별도||||{TOX}
+toxnfill|ulthera1|400000|500000|별도||||https://www.toxnfill17.com/
+toxnfill|ulthera3|1500000||별도||||{TOXD}292&i=19876
+toxnfill|rejuran|390000||별도||||{TOXD}295&i=539
+toxnfill|rejuran_hb|350000||별도||||{TOXD}295&i=17271
+toxnfill|armpit|16333|29667|별도|3회 49,000원 +VAT|||{TOX}
+lizon|wrinkle|19000|30000|별도||||{LIZ}
+lizon|jaw|29000|55000|별도||||{LIZ}
+lizon|skinbotox|129000|250000|별도|용량 표시 없음|||{LIZ}
+lizon|shurink|160000|300000|별도||||{LIZ}
+lizon|ulthera3|890000|1700000|별도||||{LIZ}
+lizon|rejuran|230000|400000|별도||||{LIZ}
+lizon|volume1|490000|800000|별도||||{SUB}0500000000
+lizon|volume3|1190000|2000000|별도||||{LIZ}
+lizon|armpit|10000|15000|별도|5회 50,000원 +VAT|||{LIZ}
 maypure|jaw|19000||미표기|용량 확인 필요|||https://sungyesa.com/hlist/267089
 """
 

@@ -120,7 +120,7 @@ function runCard(big) {
 function pending(이름, rs) {
   const 한 = rs.length === 1, 문구 = r => r.항목 === '홈페이지 문구';
   return `<div class="card hot"><div class="row"><h3>${e(이름)} 확인 대기 ${rs.length}건</h3><a class="small" href="${e(url(rs[0].주소))}" target="_blank" rel="noopener">페이지 열기</a></div>
-    ${rs.map(r => `<div class="gap"><p>${e(r.항목)}</p><p class="${문구(r) ? 'dim small' : ''}">${문구(r) ? e(r.새값) : `${r.이전값 ? `${e(r.이전값)} → ` : ''}<b>${e(r.새값)}</b>`}${r.자료?.여럿 > 1 ? ' <span class="dim small">(여러 가격 중 가장 낮은 값)</span>' : ''}</p>
+    ${rs.map(r => `<div class="gap"><p>${e(r.항목)}</p><p class="${문구(r) ? 'dim small' : ''}">${문구(r) ? e(r.새값) : `${r.이전값 ? `${e(r.이전값)} → ` : ''}<b>${e(r.새값)}</b>`}${r.자료?.여럿 > 1 ? ' <span class="dim small">(여러 가격 중 가장 낮은 값)</span>' : ''}</p>${r.자료?.상품 ? `<p class="dim small"><a href="${e(url(r.주소))}" target="_blank" rel="noopener">${e(r.자료.상품)}</a>${r.자료.조건 ? ` · ${e(r.자료.조건)}` : ''}</p>` : ''}
       ${한 ? '' : `<div class="btns" style="margin-top:4px"><button class="btn" ${act('처리', { 번호: [r.번호], 결정: '무시' })}>${문구(r) ? '확인함' : '무시'}</button>${문구(r) ? '' : `<button class="btn" ${act('처리', { 번호: [r.번호], 결정: '반영' })}>반영</button>`}</div>`}</div>`).join('')}
     <div class="btns"><button class="btn" ${act('처리', { 번호: rs.map(r => r.번호), 결정: '무시' })}>${한 ? (문구(rs[0]) ? '확인함' : '무시') : '모두 무시'}</button>${rs.every(문구) ? '' : `<button class="btn main" ${act('처리', { 번호: rs.map(r => r.번호), 결정: '반영' })}>${한 ? '반영' : '모두 반영'}</button>`}</div></div>`;
 }
@@ -153,7 +153,7 @@ const bookWait = (b = D.수가표.대기) => `<div class="card hot"><h3>올린 �
 function bookList() {
   const 말 = S.찾기.replace(/\s/g, '').toLowerCase(), 줄 = D.수가표.항목.filter(i => !말 || i.slice(0, 4).join('').replace(/\s/g, '').toLowerCase().includes(말)), 분류 = [...new Set(줄.map(i => i[0]))];
   const 항목 = list => { let 앞 = ''; return list.map(([, 묶, 이, 구, 가, 비]) => { const 머 = (묶 ? 묶 + ' · ' : '') + 이, t = 머 === 앞 ? '' : `<p style="margin-top:9px">${e(머)}</p>`; 앞 = 머; return `${t}<div class="row dim"><span>${e(구 || '기본')}${비 ? ` · ${e(비)}` : ''}</span><span class="num" style="color:var(--ink)">${won(가)}</span></div>`; }).join('') + '<div class="gap"></div>'; };
-  return 분류.map(c => { const l = 줄.filter(i => i[0] === c); return 말 ? `<h3 style="margin-top:14px">${e(c)}</h3>${항목(l)}` : more('분류' + c, `<span>${e(c)}</span><span class="dim">${l.length}개</span>`, 항목(l)); }).join('') || '<p class="empty">찾는 항목이 없습니다.</p>';
+  return 분류.map(c => { const l = 줄.filter(i => i[0] === c); return 말 ? `<h3 style="margin-top:14px">${e(c)}</h3>${항목(l)}` : more('분류' + c, `<span>${e(c)}</span><span class="dim">${l.length}개</span>`, 항목(l)); }).join('') || `<p class="empty">${D.수가표.지금 ? '찾는 항목이 없습니다.' : '아직 올린 수가표가 없습니다. PDF를 올리면 멜로우 가격이 비교에 들어갑니다.'}</p>`;
 }
 function book() {
   const b = D.수가표, g = b.지금;

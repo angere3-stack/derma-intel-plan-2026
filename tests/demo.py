@@ -30,7 +30,7 @@ if not empty:
     db.add("위치", 이름="성수역", 위도=s[1], 경도=s[2], 기준=0, 장소="POI068")
     for c, a, b in (("mellow", 2380, 2395), ("uni", 24990, 25396), ("drevers", 3010, 3120)):
         db.add("채널기록", 병원ID=c, 플랫폼="카카오톡", 날짜="2026-12-01", 친구수=a); db.add("채널기록", 병원ID=c, 플랫폼="카카오톡", 날짜="2026-12-29", 친구수=b)
-    db.run("UPDATE 병원 SET 자동확인=0 WHERE 병원ID<>'uni'"); db.run("UPDATE 병원 SET 홈페이지=? WHERE 병원ID='uni'", base + "/")
+    db.run("UPDATE 병원 SET 자동확인=0 WHERE 병원ID<>'uni'"); db.run("UPDATE 병원 SET 홈페이지=?, 감시주소=NULL WHERE 병원ID='uni'", base + "/")
     for name in ("상권", "위치", "앱", "네이버", "홈페이지"): print(name, jobs.step(name, True))
     db.run("UPDATE 페이지 SET 확인시각='2026-12-29 10:00:00', 다음시각=NULL"); fake.STATE["uni"] = (8800, 19000, "1/1~1/31"); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p>"
     db.run("UPDATE 앱기록 SET 시각='2026-12-02 10:00:00', 평가수=평가수-800")
