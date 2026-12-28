@@ -367,3 +367,10 @@ addEventListener('focusout', settle);
 addEventListener('resize', settle);
 addEventListener('pageshow', settle);
 visualViewport?.addEventListener('resize', settle);
+
+// 보통 아이폰은 위 여백이 62 이하다. 그보다 크면 시계가 오른쪽 구석에 있는 화면으로 본다
+const probe = document.body.appendChild(document.createElement('div'));
+probe.style.cssText = 'position:fixed;top:0;width:0;height:env(safe-area-inset-top);visibility:hidden';
+const corner = () => document.documentElement.classList.toggle('corner', probe.offsetHeight > 68);
+corner(); new ResizeObserver(corner).observe(probe);
+addEventListener('resize', corner); addEventListener('pageshow', corner);
