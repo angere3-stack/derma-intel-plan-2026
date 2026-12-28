@@ -83,7 +83,8 @@ WITH_BUTTONS = "<p>부가세 10% 별도</p>" + EVENT("[EVENT] [국산] 턱 톡�
     + "<ul><li><a><b>리쥬란힐러</b><p>229,000 원 부터</p></a></li></ul><div><p>오리지날 리쥬란힐러 1CC</p><p>229,000원</p></div><div><p>오리지날 리쥬란힐러2cc</p><p>390,000원</p></div>"
 SLIDE = lambda group, name, new, old, text: f"<div><div><div>{group}</div><div>{name}</div><div><dl><dd><div>{new}만원</div><div>{old}만원</div></dd></dl></div><div>{text}</div></div></div>"
 SLIDES = "<div>" + SLIDE("톡신 이벤트", "턱보톡스(국산) 50단위", "2.9", "5.5", "V라인 마무리까지") + SLIDE("톡신 이벤트", "국산 나비존 스킨보톡스", "4.9", "9", "매끄러운 모공") + SLIDE("톡신 이벤트", "얼굴전체 스킨보톡스(국산)", "12.9", "25", "잔주름을 한 번에") \
-    + SLIDE("필러 이벤트", "쥬베룩볼륨 볼류마이징 1병 3회 패키지", "119", "200", "서서히 차오르는") + SLIDE("제모 이벤트", "(여)겨드랑이5회", "5", "7.5", "레이저 제모") + "</div>"
+    + SLIDE("필러 이벤트", "쥬베룩볼륨 볼류마이징 1병 3회 패키지", "119", "200", "서서히 차오르는") + SLIDE("제모 이벤트", "(여)겨드랑이5회", "5", "7.5", "레이저 제모") \
+    + SLIDE("스킨부스터 이벤트", "리쥬란힐러 2cc 1회", "23", "0", "속부터 채우는") + "</div>"
 
 
 def test_real_layouts(fresh):
@@ -99,9 +100,16 @@ def test_real_layouts(fresh):
     a, got = look(WITH_BUTTONS)
     assert a == dict(jaw=(29000, 55000, ""), wrinkle=(35000, 59000, ""), rejuran=(390000, None, ""))                     # 끝난 이벤트, '부터' 가격, 1cc는 뺀다
     assert got["wrinkle"]["종료일"] == "2026-12-31" and got["jaw"]["종료일"] is None and got["jaw"]["VAT"] == "별도"
-    assert look(SLIDES)[0] == dict(jaw=(29000, 55000, ""), skinbotox=(129000, 250000, "용량 표시 없음"), volume3=(1190000, 2000000, ""), armpit=(10000, 15000, "5회 50,000원"))
+    assert look(SLIDES)[0] == dict(jaw=(29000, 55000, ""), skinbotox=(129000, 250000, "용량 표시 없음"), volume3=(1190000, 2000000, ""), armpit=(10000, 15000, "5회 50,000원"), rejuran=(230000, None, ""))      # 정가 '0만원'은 이름도 가격도 아니다
     row = GROUP("주름보톡스 1부위(국산)", "", ("1회", "1.7", "8,900"))
     assert look(row, "첫방문이벤트")[0]["wrinkle"][2] == "첫 방문" and look(row + "<p>※카카오톡 플러스친구 혜택</p>", "SUPER SALE 금토이벤트")[0]["wrinkle"][2] == "카카오톡 친구·금·토"
+
+
+def test_names_for_changes():
+    page = lambda html: watch.signs(watch.read(f"<html><body>{html}</body></html>".encode()))
+    assert list(page(TITLE_ABOVE))[1:3] == ["주름보톡스 1부위당 · 국산 19,000원", "주름보톡스 1부위당 · 국산 프리미엄 29,000원"] and "겨드랑이 · 5회 20,000원" in page(TITLE_ABOVE)
+    assert "첫방문 이벤트_쁘띠 · 주름보톡스 1부위 (국산) 2,000원" in page(NAME_BELOW) and "[EVENT] 슈링크 300샷 · 11월13일 ~ 11월30일 50,000원" in page(WITH_BUTTONS)
+    assert page("<div><p>강동점 10:13 김**님이 예약했어요!</p><p>수분관리 30,000원</p></div><p>오늘 진료시간은 21:00까지</p><p>점심 13:00~14:00</p>") == {"점심 13:00~14:00": 0, "수분관리 30,000원": 0}
 
 
 def test_amounts():
@@ -150,7 +158,30 @@ def test_new_text_is_grouped(fresh):
     again(); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p><p>인모드 40,000원</p><img src='/img/new.jpg'>"
     watch.homes()
     w = waiting()
-    assert len(w) == 1 and w[0]["항목"] == "홈페이지 문구" and "필러 1cc 150,000원" in w[0]["새값"] and json.loads(w[0]["자료"])["그림"] == 1
+    assert [r["항목"] for r in w] == ["홈페이지 문구"] and json.loads(w[0]["자료"])["그림"] == 1
+    assert json.loads(w[0]["자료"])["목록"] == ["필러 1cc 150,000원 (새 상품)", "인모드 40,000원 (새 상품)", "새 그림 1개"]
+    again(); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p><p>인모드 30,000원</p><p>1월 1일 휴진합니다</p><img src='/v2/img/new.jpg'>"; watch.homes()
+    w = waiting()                                                                # 아직 안 본 것은 뒤에 이어 붙이고, 폴더 이름만 바뀐 그림은 알리지 않는다
+    assert len(w) == 1 and json.loads(w[0]["자료"])["목록"] == ["1월 1일 휴진합니다", "인모드 40,000원 → 30,000원", "필러 1cc 150,000원 (새 상품)", "인모드 40,000원 (새 상품)", "새 그림 1개"]
+    watch.settle(w[0]["번호"], "무시", "시험"); again(); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p>"; watch.homes()
+    assert json.loads(waiting()[0]["자료"])["목록"] == ["인모드 30,000원 (없어짐)", "1월 1일 휴진합니다 (지워짐)"]
+
+
+def test_moved_or_first_seen_is_not_news(fresh):
+    only_uni(fresh); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p>"; watch.homes(); again()
+    fake.STATE.update(extra="", event="<p>필러 1cc 150,000원</p>"); watch.homes()
+    assert waiting() == []                                                       # 다른 페이지로 옮긴 상품은 새 상품도, 없어진 상품도 아니다
+    db.run("UPDATE 페이지 SET 줄='[\"예전 방식으로 적은 줄\"]'"); again(); fake.STATE["extra"] = "<p>인모드 40,000원</p>"; watch.homes()
+    assert waiting() == []                                                       # 견줄 것이 없으면(처음이거나 예전 방식) 적어 두기만 한다
+
+
+def test_first_visit_price_change(fresh):
+    only_uni(fresh); watch.homes(); again()
+    assert waiting() == [] and now_price()["조건"] == "첫 방문 1,900원 +VAT"
+    fake.STATE["extra"] = "<div><p>[첫방문] 주름보톡스 1부위 (국산)</p><p>1,100원</p></div>"; watch.homes()
+    w = waiting(); assert [(r["항목"], r["이전값"], r["새값"]) for r in w] == [("국산 주름보톡스 1부위", "첫 방문 1,900원 +VAT", "첫 방문 1,100원 +VAT")]
+    watch.settle(w[0]["번호"], "반영", "시험")
+    assert (now_price()["표시"], now_price()["조건"]) == (9900, "첫 방문 1,100원 +VAT")
 
 
 def test_broken_page_is_not_removal(fresh):

@@ -118,9 +118,10 @@ function runCard(big) {
       : `<p class="dim gap small">상권, 주변 홈페이지, 지정 위치, 유명 앱을 한 번에 확인합니다.${D.지난조사 ? ` 마지막 ${ago(D.지난조사.끝)}` : ''}</p>`}`;
 }
 function pending(이름, rs) {
-  const 한 = rs.length === 1, 문구 = r => r.항목 === '홈페이지 문구';
+  const 한 = rs.length === 1, 문구 = r => r.항목 === '홈페이지 문구', 줄 = l => l.map(s => `<p class="dim small">${e(s)}</p>`).join('');
+  const 목록 = r => { const l = r.자료?.목록 || [r.새값]; return 줄(l.slice(0, 5)) + (l.length > 5 ? more('문구' + r.번호, `<span class="small">나머지 ${l.length - 5}건 보기</span>`, 줄(l.slice(5))) : ''); };
   return `<div class="card hot"><div class="row"><h3>${e(이름)} 확인 대기 ${rs.length}건</h3><a class="small" href="${e(url(rs[0].주소))}" target="_blank" rel="noopener">페이지 열기</a></div>
-    ${rs.map(r => `<div class="gap"><p>${e(r.항목)}</p><p class="${문구(r) ? 'dim small' : ''}">${문구(r) ? e(r.새값) : `${r.이전값 ? `${e(r.이전값)} → ` : ''}<b>${e(r.새값)}</b>`}${r.자료?.여럿 > 1 ? ' <span class="dim small">(여러 가격 중 가장 낮은 값)</span>' : ''}</p>${r.자료?.상품 ? `<p class="dim small"><a href="${e(url(r.주소))}" target="_blank" rel="noopener">${e(r.자료.상품)}</a>${r.자료.조건 ? ` · ${e(r.자료.조건)}` : ''}</p>` : ''}
+    ${rs.map(r => `<div class="gap"><p>${e(r.항목)}</p>${문구(r) ? 목록(r) : `<p>${r.이전값 ? `${e(r.이전값)} → ` : ''}<b>${e(r.새값)}</b>${r.자료?.여럿 > 1 ? ' <span class="dim small">(여러 가격 중 가장 낮은 값)</span>' : ''}</p>`}${r.자료?.상품 ? `<p class="dim small"><a href="${e(url(r.주소))}" target="_blank" rel="noopener">${e(r.자료.상품)}</a>${r.자료.조건 ? ` · ${e(r.자료.조건)}` : ''}</p>` : ''}
       ${한 ? '' : `<div class="btns" style="margin-top:4px"><button class="btn" ${act('처리', { 번호: [r.번호], 결정: '무시' })}>${문구(r) ? '확인함' : '무시'}</button>${문구(r) ? '' : `<button class="btn" ${act('처리', { 번호: [r.번호], 결정: '반영' })}>반영</button>`}</div>`}</div>`).join('')}
     <div class="btns"><button class="btn" ${act('처리', { 번호: rs.map(r => r.번호), 결정: '무시' })}>${한 ? (문구(rs[0]) ? '확인함' : '무시') : '모두 무시'}</button>${rs.every(문구) ? '' : `<button class="btn main" ${act('처리', { 번호: rs.map(r => r.번호), 결정: '반영' })}>${한 ? '반영' : '모두 반영'}</button>`}</div></div>`;
 }

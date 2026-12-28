@@ -37,6 +37,8 @@ TAX = {"별도": " +VAT"}                                            # 화면의
 # 아무나 받을 수 없는 가격
 LIMIT = [(name, re.compile(p)) for name, p in (("첫 방문", r"첫\s*방문|신규\s*(?:고객|환자|회원)|웰컴"), ("카카오톡 친구", r"(?:카카오톡|카톡)\s*(?:플러스\s*)?친구"),
          ("금·토", r"(?<![가-힣])금\s*[,·/]?\s*토(?![가-힣]*(?:스|탈|닝))|금요일\s*[,·/]?\s*토요일|주말"), ("화·수·목", r"(?<![가-힣])화\s*[/·,]?\s*수\s*[/·,]?\s*목"), ("평일", r"평일\s*(?:한정|전용|이벤트|특가|할인)"))]
+PRICED = re.compile(r" [\d,]+원$")
+NOTHING = re.compile(r"[\d.,\s]*만?\s*원|[\d.\s]+%")                      # 정가를 안 적은 '0만원', 할인율 '50%'처럼 이름도 가격도 아닌 글
 _robots, _lock = {}, threading.Lock()
 
 
@@ -106,7 +108,9 @@ def cards(soup):
             s = re.sub(r"\s+", " ", " ".join(cur)).strip(); cur.clear()
             if not s: return
             nums = money(s)
-            if not nums: seq.append(("글", s)); return
+            if not nums:
+                if not NOTHING.fullmatch(s): seq.append(("글", s))
+                return
             label = re.sub(r"\s+", " ", re.sub(r"(?<![가-힣])원(?![가-힣])", " ", MONEY.sub(" ", s))).strip()
             seq.append(("칸", [dict(값=nums, 부터="부터" in s, 글=[[label]] if PRICE_WORD.sub("", label) else [])]))
         def go(n):
@@ -212,12 +216,34 @@ def find_prices(pages, items):
     """시술마다 가격 하나를 고른다. 누구나 받는 가격을 앞세우고, 첫 방문처럼 조건이 붙은 더 싼 가격은 조건 글로 남긴다"""
     out = {}
     for it in items:
-        rows = [r for p in pages for c in p["칸"] for r in [fit(it, c, p)] if r]
+        rows = []
+        for p in pages:
+            for c in p["칸"]:
+                if r := fit(it, c, p): c["비교"] = 1; rows.append(r)
         if not rows: continue
         open_to_all = [r for r in rows if not r["제한"]]
         best, low = min(open_to_all or rows, key=lambda r: r["이벤트가"]), min(rows, key=lambda r: r["이벤트가"])
         notes = ["·".join(best["제한"])] if best["제한"] else [f"{'·'.join(low['제한'])} {low['이벤트가']:,}원" + TAX.get(low["VAT"], "")] if low["이벤트가"] < best["이벤트가"] else []
         out[it["시술ID"]] = dict(best, 조건=", ".join(notes + best["참고"]), 여럿=len({r["이벤트가"] for r in open_to_all or rows}))
+    return out
+
+
+def name_of(card):
+    """상품 칸의 이름. '1회', '국산'처럼 구분만 적혀 있으면 바깥 제목까지 붙인다"""
+    out = []
+    for deep, level in enumerate(card["글"][:3]):
+        level = [s for s in level if s[0] not in "#※" and "님" not in s]        # '권**님이 예약했어요' 같은 남의 정보는 담지 않는다
+        out = (level[:3] if not deep else [s for s in level if named(s)][:1]) + out
+        if any(named(s) for s in out): return " · ".join(dict.fromkeys(out))
+    return ""
+
+
+def signs(page):
+    """다음에 읽을 때 견줄 것. {'상품 이름 가격' 또는 기간·진료 안내 줄: 비교에 쓴 상품이면 1}"""
+    tidy = lambda s, n: re.sub(r"\s+", " ", re.sub(r"\bD\s*-\s*\d+|\d+:\d\d:\d\d", "", s)).strip()[:n].strip()          # 남은 날짜·시간은 저절로 바뀐다
+    out = {tidy(s, 140): 0 for s in page["줄"] if len(s) <= 120 and not s.startswith("오늘") and not money(s) and (PERIOD.search(s) or re.search(r"진료|휴진|점심", s) and re.search(r"\d", s))}
+    for c in page["칸"]:
+        if name := tidy(name_of(c), 80): key = f"{name} {min(c['값']):,}원"; out[key] = max(out.get(key, 0), c.get("비교", 0))
     return out
 
 
@@ -273,7 +299,7 @@ def clinic(c):
     """병원 한 곳의 첫 화면과 이벤트·가격 페이지를 읽고 달라진 점을 '확인 대기'에 올린다"""
     cid, home = c["병원ID"], c["홈페이지"]
     items = db.rows("SELECT * FROM 시술 WHERE 사용=1 AND 찾는말<>''")
-    todo, seen, pages, news, whole = [home] + (c["감시주소"] or "").split(), [], [], [], True
+    todo, seen, pages, whole = [home] + (c["감시주소"] or "").split(), [], [], True
     explore = len(todo) == 1                                       # 볼 곳을 정해 두지 않은 병원만 메뉴를 따라간다
     delay = max(2.0, float(robots(home).crawl_delay(ROBOT) or 0))
     while todo and len(seen) < 10:
@@ -285,23 +311,15 @@ def clinic(c):
         if not got:
             whole = whole and not (old and old["줄"])           # 전에 읽던 페이지를 이번에 못 읽었으면 '사라짐'을 따지지 않는다
             continue
-        text, imgs = got["줄"], got["그림"]
         if url == home and explore:                            # 첫 화면에서 이벤트·가격 메뉴를 찾아 함께 본다
             for name, href in got["링크"]:
                 u = urljoin(url, href).split("#")[0]
                 if urlsplit(u).netloc == urlsplit(home).netloc and (MENU.search(name) or MENU.search(href)) and not FILES.search(urlsplit(u).path) and u not in todo + seen and len(todo) < 3: todo.append(u)
-        pages.append(got)
-        keep = [re.sub(r"\bD\s*-\s*\d+|\d+:\d\d:\d\d", "", s)[:140] for s in text if not s.startswith("오늘") and (money(s) or PERIOD.search(s) or re.search(r"진료|휴진|점심", s) and re.search(r"\d", s))]      # '오늘 진료시간은 …'은 날마다 저절로 바뀐다
-        keep = list(dict.fromkeys(keep))[:400]
-        if old and old["줄"] is not None:
-            a, b = json.loads(old["줄"]), json.loads(old["그림"] or "[]")
-            plus, minus, pics = [s for s in keep if s not in a], [s for s in a if s not in keep], [i for i in imgs if i not in b]
-            if plus or minus or pics: news.append((url, plus, minus, pics))
-        db.run("UPDATE 페이지 SET 줄=?, 그림=? WHERE 주소=?", json.dumps(keep, ensure_ascii=False), json.dumps(imgs[:400]), url)
+        pages.append(dict(got, 전=old))
     if not pages: return 0
     vat = {p["VAT"] for p in pages} - {"미표기"}
     for p in pages: p["VAT"] = next(iter(vat)) if len(vat) == 1 else p["VAT"]      # 한 페이지에만 적어 둔 병원이 많아, 서로 어긋나지 않으면 모든 페이지에 쓴다
-    return _prices(c, items, pages, whole) + _others(c, items, news)
+    return _prices(c, items, pages, whole) + _others(c, pages)
 
 
 def _prices(c, items, pages, whole=True):
@@ -312,11 +330,13 @@ def _prices(c, items, pages, whole=True):
         event, end = got["이벤트가"], got["종료일"]
         cur = db.one("SELECT * FROM 가격 WHERE 병원ID=? AND 시술ID=? ORDER BY 번호 DESC LIMIT 1", cid, iid)
         name = " ".join(x for x in (names[iid]["기준"] if names[iid]["기준"] in ("국산", "앨러간") else "", names[iid]["이름"]) if x)
+        info = dict({k: got[k] for k in ("이벤트가", "정가", "종료일", "조건", "상품", "여럿")}, 시술ID=iid, VAT=got["VAT"] if got["VAT"] != "미표기" or not cur else cur["VAT"])
         if cur and cur["이벤트가"] == event:
             db.run("UPDATE 가격 SET 확인일=? WHERE 번호=?", db.today(), cur["번호"])
             if end and end != cur["종료일"] and end >= db.today(): longer.setdefault(end, []).append(iid); cur_end = cur["종료일"] or cur_end
+            if whole and (cur["조건"] or "") != got["조건"] and "원" in (cur["조건"] or "") + got["조건"]:      # 비교 가격은 같아도 '첫 방문 1,900원'이 바뀌면 알린다
+                made += _propose(c, name, cur["조건"] or "조건 없음", got["조건"] or "조건 없음", info, got["주소"])
             continue
-        info = dict({k: got[k] for k in ("이벤트가", "정가", "종료일", "조건", "상품", "여럿")}, 시술ID=iid, VAT=got["VAT"] if got["VAT"] != "미표기" or not cur else cur["VAT"])
         made += _propose(c, name, f"{cur['이벤트가']:,}원" if cur and cur["이벤트가"] else "", f"{event:,}원", info, got["주소"])
     for end, same in longer.items():
         until = lambda d: f"{int(d[5:7])}월 {int(d[8:])}일까지" if d else ""
@@ -338,14 +358,30 @@ def _propose(c, what, before, after, info, url):
     return 1
 
 
-def _others(c, items, news):
-    """비교 시술이 아닌 문구나 그림이 바뀐 것은 한 건으로 묶어 알린다"""
-    plus = [s for n in news for s in n[1] if not any(matches(i["찾는말"], s) for i in items) and not (PERIOD.search(s) and not money(s) and end_of([s]))]      # 기간만 적힌 줄은 '이벤트 기간'이 따로 알린다
-    minus = [s for n in news for s in n[2] if not any(matches(i["찾는말"], s) for i in items)]
-    pics = sum(len(n[3]) for n in news)
-    if not (plus or minus or pics): return 0
-    text = " / ".join(plus[:6]) or (f"새 그림 {pics}개" if pics else "문구가 지워짐")
-    return _propose(c, "홈페이지 문구", " / ".join(minus[:6]), text[:600], dict(문구=True, 그림=pics), news[0][0])
+def _others(c, pages):
+    """비교에 쓰지 않는 상품, 안내 문구, 그림이 바뀐 것을 한 건으로 묶어 알리고, 다음에 견줄 것을 적어 둔다"""
+    load, file = lambda r: json.loads(r["줄"]) if r and (r["줄"] or "").startswith("{") else None, lambda path: path.rsplit("/", 1)[-1]
+    saved = db.rows("SELECT 줄, 그림 FROM 페이지 WHERE 병원ID=?", c["병원ID"])
+    known, drawn = {s for r in saved for s in load(r) or ()}, {file(i) for r in saved for i in json.loads(r["그림"] or "[]")}      # 그림은 파일 이름으로 견준다. 홈페이지를 고치면 폴더 이름만 바뀌기도 한다
+    now = {p["주소"]: signs(p) for p in pages}
+    every, plus, minus, pics = {s for d in now.values() for s in d}, {}, {}, {}
+    for p in pages:
+        url, old = p["주소"], load(p["전"])
+        if old is not None:                                                 # 처음 읽은 페이지는 견줄 것이 없다
+            plus.update({s: url for s, used in now[url].items() if s not in known and not used})
+            minus.update({s: url for s, used in old.items() if s not in every and not used})
+            pics.update({i: url for i in p["그림"] if file(i) not in drawn})
+        db.run("UPDATE 페이지 SET 줄=?, 그림=? WHERE 주소=?", json.dumps(now[url], ensure_ascii=False), json.dumps(p["그림"]), url)
+    was, text = dict(s.rsplit(" ", 1) for s in minus if PRICED.search(s)), []
+    for s in plus:
+        name, _, won = s.rpartition(" ")
+        if PRICED.search(s): text.append(f"{name} {was.pop(name)} → {won}" if name in was else f"{s} (새 상품)")
+        elif not (PERIOD.search(s) and end_of([s])): text.append(s)            # 기간은 '이벤트 기간'이 따로 알린다
+    text += [f"새 그림 {len(pics)}개"] * bool(pics) + [f"{name} {won} (없어짐)" for name, won in was.items()] + [f"{s} (지워짐)" for s in minus if not PRICED.search(s) and not PERIOD.search(s)]
+    if not text: return 0
+    last = db.one("SELECT 자료 FROM 변경이력 WHERE 병원ID=? AND 항목='홈페이지 문구' AND 상태='대기' ORDER BY 번호 DESC LIMIT 1", c["병원ID"])
+    text += [s for s in (json.loads(last["자료"]).get("목록", []) if last else []) if s not in text]          # 아직 안 본 것은 뒤에 이어 붙인다
+    return _propose(c, "홈페이지 문구", "", " / ".join(text[:6])[:600] + (f" 외 {len(text) - 6}건" if len(text) > 6 else ""), dict(문구=True, 그림=len(pics), 목록=text[:100]), [*plus.values(), *pics.values(), *minus.values()][0])
 
 
 def homes(force=False):

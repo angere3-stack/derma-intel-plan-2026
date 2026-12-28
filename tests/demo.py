@@ -32,7 +32,7 @@ if not empty:
         db.add("채널기록", 병원ID=c, 플랫폼="카카오톡", 날짜="2026-12-01", 친구수=a); db.add("채널기록", 병원ID=c, 플랫폼="카카오톡", 날짜="2026-12-29", 친구수=b)
     db.run("UPDATE 병원 SET 자동확인=0 WHERE 병원ID<>'uni'"); db.run("UPDATE 병원 SET 홈페이지=?, 감시주소=NULL WHERE 병원ID='uni'", base + "/")
     for name in ("상권", "위치", "앱", "네이버", "홈페이지"): print(name, jobs.step(name, True))
-    db.run("UPDATE 페이지 SET 확인시각='2026-12-29 10:00:00', 다음시각=NULL"); fake.STATE["uni"] = (8800, 19000, "1/1~1/31"); fake.STATE["extra"] = "<p>필러 1cc 150,000원</p>"
+    db.run("UPDATE 페이지 SET 확인시각='2026-12-29 10:00:00', 다음시각=NULL"); fake.STATE["uni"] = (8800, 19000, "1/1~1/31"); fake.STATE["extra"] = "".join(f"<p>{n} {w}원</p>" for n, w in (("필러 1cc", "150,000"), ("인모드 FX", "110,000"), ("피코토닝 5회", "250,000"), ("윤곽주사 3cc", "45,000"), ("LDM 물방울 리프팅", "70,000"), ("스킨보톡스 + 리쥬란 패키지", "290,000"), ("아쿠아필", "30,000")))
     db.run("UPDATE 앱기록 SET 시각='2026-12-02 10:00:00', 평가수=평가수-800")
     fake.STATE["apps"] = 0; print(jobs.step("앱", True), jobs.step("홈페이지", True))
     db.add("사용자", 이메일="staff@example.com", 이름="실장", 권한="사용", 상태="대기")

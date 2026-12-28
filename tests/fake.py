@@ -52,7 +52,7 @@ def home():
     return f"""<html><head><meta charset='utf-8'><title>유앤아이</title><script>var x='99,000원';</script></head><body><nav><a href='/event'>이달의 이벤트</a><a href='/about'>소개</a></nav>
     <h1>12월 이벤트</h1><p>이벤트 기간 {p} · VAT 별도</p><ul>
     <li><a><span>주름보톡스 1부위 (국산)</span> <b>{e:,}</b>원 <del>{r:,}원</del></a></li><li><div>국산 턱보톡스 50U</div><div><del>25,000</del></div><div>15,000</div></li>
-    <li><p>스킨보톡스 얼굴전체 (국산)</p><strong>6만원</strong></li><li><p>[첫방문] 스킨보톡스 얼굴 전체 2cc</p><strong>2.9만원</strong></li><li><p>슈링크 유니버스 300샷 + 리쥬란 HB PLUS 1cc</p><p>200,000원</p></li></ul>
+    <li><p>[첫방문] 주름보톡스 1부위 (국산)</p><p>1,900원</p></li><li><p>[첫방문] 턱보톡스 50U (국산)</p><p>7,900원</p></li><li><p>스킨보톡스 얼굴전체 (국산)</p><strong>6만원</strong></li><li><p>[첫방문] 스킨보톡스 얼굴 전체 2cc</p><strong>2.9만원</strong></li><li><p>슈링크 유니버스 300샷 + 리쥬란 HB PLUS 1cc</p><p>200,000원</p></li></ul>
     <p>진료시간 평일 10:30 - 20:30 / 토,일 10:00 - 17:00 {'가나다라마바사아자차카타파하' * 20}</p>{STATE['extra'] if STATE['extra'] != 'open' else ''}<img src='/img/a.jpg'></body></html>"""
 
 
