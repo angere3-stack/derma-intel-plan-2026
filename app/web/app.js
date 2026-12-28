@@ -63,9 +63,10 @@ function draw() {
   $('#band').hidden = live && !old;
   $('#band').textContent = `맥미니와 연결이 끊겼습니다. ${ago(D.시각)} 자료를 보여 드립니다. 테일스케일 앱이 켜져 있는지 확인해 주세요.`;
   $('#nav').innerHTML = 탭들.map(t => `<button class="${t === tab ? 'on' : ''}" ${act('탭', { 탭: t })} ${t === tab ? 'aria-current="page"' : ''}>${t}${t === '지금' && wait ? `<i>${wait}</i>` : ''}</button>`).join('');
-  const 옆 = [...document.querySelectorAll('.chips')].map(c => c.scrollLeft);
+  const 옆 = [...document.querySelectorAll('.chips')].map(c => c.scrollLeft), 위 = $('#main').scrollTop;
   $('#main').innerHTML = V[tab]();
   document.querySelectorAll('.chips').forEach((c, i) => c.scrollLeft = 옆[i] || 0);
+  $('#main').scrollTop = 위;
 }
 const V = {
   지금() {
@@ -282,7 +283,7 @@ const wait = async (el, text, fn) => { const t = el.innerHTML; el.disabled = tru
 const key8 = s => Uint8Array.from(atob((s + '='.repeat(-s.length & 3)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const A = {
   새로고침: () => load(),
-  탭(v) { tab = v.탭; if (v.조사) S.조사 = v.조사; S.칸 = null; history.replaceState(0, '', '#' + encodeURIComponent(tab)); draw(); scrollTo(0, 0); },
+  탭(v) { tab = v.탭; if (v.조사) S.조사 = v.조사; S.칸 = null; history.replaceState(0, '', '#' + encodeURIComponent(tab)); draw(); $('#main').scrollTop = 0; },
   고르기(v) { if (v.위치 === '+') return open({ 창: '위치' }); if (!('칸' in v)) S.칸 = null; Object.assign(S, v); draw(); },
   펴기(v) { S.폄.has(v.키) ? S.폄.delete(v.키) : S.폄.add(v.키); draw(); },
   열기: open, 닫기: close,
@@ -359,3 +360,10 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', ev => { if (ev.data?.tab) A.탭({ 탭: ev.data.tab }); });
 }
 load();
+
+// 키보드가 닫히거나 화면 크기가 바뀌면, 아이폰이 밀어 올린 화면을 제자리로 돌린다
+const settle = () => setTimeout(() => { if (!document.activeElement?.matches('input, textarea, select')) scrollTo(0, 0); }, 120);
+addEventListener('focusout', settle);
+addEventListener('resize', settle);
+addEventListener('pageshow', settle);
+visualViewport?.addEventListener('resize', settle);
