@@ -1,11 +1,12 @@
 """접속 허용, 수가표 올리기, 입력과 조사 버튼 시험"""
 import io
+import json
 import time
 
 import pytest
 
 import fake
-from app import db, pricebook, server
+from app import db, pricebook, rules, server
 
 BOSS, STAFF = {"Tailscale-User-Login": "me@example.com", "Tailscale-User-Name": "Me"}, {"Tailscale-User-Login": "staff@example.com", "Tailscale-User-Name": "=?utf-8?q?=EC=8B=A4=EC=9E=A5?="}
 
@@ -83,7 +84,7 @@ def test_excel(web):
     from openpyxl import load_workbook
     db.add("변경이력", 시각=db.stamp(), 병원ID="uni", 항목="문구", 이전값="", 새값="=1+1", 상태="무시")
     wb = load_workbook(io.BytesIO(web.get("/api/export.xlsx", headers=BOSS).data))
-    assert wb.sheetnames == ["가격 비교", "진료시간", "친구·리뷰 기록", "수가표", "상권 기록", "지정 위치 병원", "변경 이력"]
+    assert wb.sheetnames == ["가격 비교", "진료시간", "친구·리뷰 기록", "앱 입점", "수가표", "상권 기록", "지정 위치 병원", "변경 이력"]
     assert all("내부 참고용" in ws["A1"].value for ws in wb) and wb["수가표"].max_row == 22 and wb["변경 이력"]["E3"].data_type == "s"
     ws = wb["가격 비교"]; assert all(ws.cell(r, 14).value for r in range(3, ws.max_row + 1))                        # 출처가 빠진 줄이 없다
 
@@ -123,3 +124,44 @@ def test_start_without_price_list(web, monkeypatch, tmp_path):
     monkeypatch.setattr(pricebook, "parse_pdf", lambda p: dict(items=items, version="V1", date="2026-11-01", found=20, problems=[]))
     r = web.post("/api/book", data={"file": (io.BytesIO(b"%PDF-1.4 sample"), "수가표.pdf")}, headers={**BOSS, "X-App": "mellow"}).json
     assert r["결과"] == "반영" and next(p for p in web.all().json["가격"] if p["id"] == "wrinkle")["멜로우"]["값"] == 22000
+
+
+def test_price_extras(web):
+    """정가·VAT·마취비·관리비가 화면 자료와 엑셀까지 이어진다"""
+    one = lambda c: next(r for p in web.all().json["가격"] if p["id"] == "wrinkle" for r in p["목록"] if r["병원ID"] == c)
+    before = one("uni"); assert before["마취"] is None and before["관리"] is None and before["정가"] == 19000
+    web.do("가격저장", 병원ID="uni", 시술ID="wrinkle", 이벤트가="9900", 정가="19000", VAT="별도", 마취="포함", 관리="별도")
+    r = one("uni"); assert (r["마취"], r["관리"], r["표시"], r["낮"]) == ("포함", "별도", 9900, before["낮"])          # 표시만 하고 비교 가격은 그대로다
+    web.do("가격저장", 병원ID="uni", 시술ID="wrinkle", 이벤트가="9900", VAT="별도", 마취="<b>", 관리=""); assert one("uni")["마취"] is None and one("uni")["관리"] is None
+    web.do("가격저장", 병원ID="mellow", 시술ID="wrinkle", 이벤트가="22000", 정가="33000", VAT="포함", 마취="포함", 종료일="2027-01-31")
+    m = next(p for p in web.all().json["가격"] if p["id"] == "wrinkle")["멜로우"]; assert (m["값"], m["VAT"], m["정가"], m["마취"], m["이벤트"]) == (22000, "포함", 33000, "포함", True)
+    from openpyxl import load_workbook
+    ws = load_workbook(io.BytesIO(web.get("/api/export.xlsx", headers=BOSS).data))["가격 비교"]
+    line = next([c.value for c in x] for x in ws.iter_rows(min_row=3) if x[1].value.startswith("주름보톡스") and x[2].value == "국산" and x[3].value == "멜로우"); assert line[5] == "포함" and line[15] == "포함"
+
+
+def test_listings(web):
+    row = lambda c: next(x["값"] for x in web.all().json["입점"]["목록"] if x["병원ID"] == c)
+    assert row("uni")[0]["상태"] == "입점" and row("uni")[0]["이벤트"] == 0 and row("mellow")[0]["상태"] == "없음" and row("uni")[1] is None
+    assert web.do("입점저장", 병원ID="uni", 값={"바비톡": {"상태": "입점", "이벤트": "3"}, "강남언니": {"상태": "", "이벤트": ""}}).status_code == 200
+    assert row("uni")[1]["이벤트"] == 3 and row("uni")[0]["확인일"] == "2026-12-28"                                 # 고르지 않은 앱은 확인일이 바뀌지 않는다
+    for bad in ({"바비톡": {"상태": "", "이벤트": "3"}}, {"바비톡": {"상태": "없음", "이벤트": "3"}}, {"바비톡": {"상태": "입점", "이벤트": "많음"}}, {"바비톡": {"상태": ""}}, {"모르는앱": {"상태": "입점"}}):
+        assert web.do("입점저장", 병원ID="uni", 값=bad).status_code == 400
+    web.do("입점저장", 병원ID="uni", 값={"바비톡": {"상태": "없음"}}); assert row("uni")[1]["상태"] == "없음" and row("uni")[1]["이벤트"] is None
+    n = db.one("SELECT count(*) n FROM 입점")["n"]; db.init(); assert db.one("SELECT count(*) n FROM 입점")["n"] == n      # 다시 켜도 처음 자료가 겹쳐 들어가지 않는다
+
+
+def test_old_storage_gets_new_columns(web):
+    db.run("DROP TABLE 입점"); db.run("ALTER TABLE 가격 DROP COLUMN 마취"); db.run("ALTER TABLE 가격 DROP COLUMN 관리"); n = db.one("SELECT count(*) n FROM 가격")["n"]
+    db.init(); db.init(); assert db.one("SELECT count(*) n FROM 가격")["n"] == n and "마취" in db.one("SELECT * FROM 가격") and db.one("SELECT 1 FROM 입점")
+
+
+def test_gangnam_link_opens_the_app_site(web):
+    assert web.all().json["플랫폼"]["강남언니"] == "https://unni.app/search?q={q}"
+
+
+def test_강남언니_정리자료():
+    u = rules.unni()
+    if u is None: pytest.skip("강남언니 자료는 저장소에 올리지 않는다")
+    assert u["확인일"] and u["시술"] and u["할일"] and all(r["주소"].startswith("https://unni.app/events/") for r in u["국내"])
+    assert "작성자" not in json.dumps(u, ensure_ascii=False)

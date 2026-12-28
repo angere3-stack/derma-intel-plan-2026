@@ -155,7 +155,7 @@ genre = lambda a: GENRE.get(a.get("primaryGenreId"), a.get("primaryGenreName"))
 
 def apps():
     mine = {a["앱ID"]: a["이름"] for a in db.rows("SELECT * FROM 앱 ORDER BY 순서")}
-    if not mine: raise Skip("더보기에서 앱을 추가하면 볼 수 있습니다")
+    if not mine: raise Skip("주변 → 후기에서 앱을 더하면 볼 수 있습니다")
     r = fetch(f"{ITUNES}/lookup", params=dict(id=",".join(map(str, mine)), country="kr"))
     if r.status_code != 200: raise RuntimeError(f"앱스토어가 답하지 않습니다 ({r.status_code})")
     found, charts = r.json().get("results", []), {}

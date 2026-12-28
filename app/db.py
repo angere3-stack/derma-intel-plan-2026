@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS 시술(시술ID TEXT PRIMARY KEY, 분류 TEXT, 이름
 CREATE TABLE IF NOT EXISTS 가격(번호 INTEGER PRIMARY KEY, 병원ID TEXT, 시술ID TEXT, 이벤트가 INTEGER, 정가 INTEGER, VAT TEXT, 조건 TEXT, 시작일 TEXT, 종료일 TEXT,
   출처 TEXT, 확인일 TEXT, 등록 TEXT, 등록자 TEXT);
 CREATE TABLE IF NOT EXISTS 채널기록(번호 INTEGER PRIMARY KEY, 병원ID TEXT, 플랫폼 TEXT, 날짜 TEXT, 친구수 INTEGER, 평점 REAL, 만점 INTEGER, 리뷰수 INTEGER, 등록 TEXT, 등록자 TEXT);
+CREATE TABLE IF NOT EXISTS 입점(번호 INTEGER PRIMARY KEY, 병원ID TEXT, 플랫폼 TEXT, 상태 TEXT, 이벤트 INTEGER, 확인일 TEXT, 등록 TEXT, 등록자 TEXT);
 CREATE TABLE IF NOT EXISTS 상권기록(장소 TEXT, 시각 TEXT, 혼잡도 TEXT, 인구최소 INTEGER, 인구최대 INTEGER, 결제수준 TEXT, 결제건수 INTEGER, 결제최소 INTEGER, 결제최대 INTEGER,
   결제시각 TEXT, 자료 TEXT, 수집 TEXT, PRIMARY KEY(장소, 시각));
 CREATE TABLE IF NOT EXISTS 위치(위치ID INTEGER PRIMARY KEY, 이름 TEXT, 위도 REAL, 경도 REAL, 장소 TEXT, 기준 INTEGER DEFAULT 0, 등록 TEXT);
@@ -56,7 +57,7 @@ CREATE INDEX IF NOT EXISTS i2 ON 채널기록(병원ID, 플랫폼, 날짜);
 CREATE INDEX IF NOT EXISTS i3 ON 변경이력(상태, 시각);
 CREATE INDEX IF NOT EXISTS i4 ON 위치기록(위치ID, 종류, 시각);
 """
-SETTINGS = {"신선도_가격": "14", "신선도_시간": "90", "신선도_채널": "14", "조용한시작": "21:00", "조용한끝": "09:00", "알림켬": "1"}
+SETTINGS = {"신선도_가격": "14", "신선도_시간": "90", "신선도_채널": "14", "신선도_입점": "30", "조용한시작": "21:00", "조용한끝": "09:00", "알림켬": "1"}
 
 
 @contextmanager
@@ -95,7 +96,13 @@ def init():
     with connect() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        have = {r["name"] for r in c.execute("PRAGMA table_info(가격)")}
+        for name in ("마취", "관리"):                                    # 먼저 쓰던 저장소에는 없는 칸. 값은 포함·별도, 모르면 비워 둔다
+            if name not in have: c.execute(f"ALTER TABLE 가격 ADD COLUMN {name} TEXT")
     if not one("SELECT 1 FROM 병원 LIMIT 1"): _fill()
+    if not one("SELECT 1 FROM 입점 LIMIT 1"):
+        for cid, p, state, n in seed.table(seed.LISTINGS):
+            if one("SELECT 1 FROM 병원 WHERE 병원ID=?", cid): add("입점", 병원ID=cid, 플랫폼=p, 상태=state, 이벤트=int(n) if n else None, 확인일=seed.LISTING_DAY, 등록=stamp(), 등록자="초기 자료")
 
 
 def _fill():

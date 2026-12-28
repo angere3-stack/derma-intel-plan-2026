@@ -232,7 +232,8 @@ def 가격저장(d):
     if a is not None and a < 100: raise Stop("가격을 원 단위로 넣어 주세요. 예: 9900")
     s, e = day(d.get("시작일"), "시작"), day(d.get("종료일"), "종료")
     if s and e and s > e: raise Stop("종료일이 시작일보다 빠릅니다")
-    db.add("가격", 병원ID=d["병원ID"], 시술ID=d["시술ID"], 이벤트가=a, 정가=b, VAT=d["VAT"] if d.get("VAT") in ("별도", "포함") else "미표기", 조건=(d.get("조건") or "")[:60], 시작일=s, 종료일=e,
+    extra = {k: d[k] if d.get(k) in ("포함", "별도") else None for k in ("마취", "관리")}
+    db.add("가격", **extra, 병원ID=d["병원ID"], 시술ID=d["시술ID"], 이벤트가=a, 정가=b, VAT=d["VAT"] if d.get("VAT") in ("별도", "포함") else "미표기", 조건=(d.get("조건") or "")[:60], 시작일=s, 종료일=e,
            출처=link(d.get("출처")) or f"직접 입력 ({g.user['이름']})", 확인일=db.today(), 등록=db.stamp(), 등록자=g.user["이름"])
 
 
@@ -245,6 +246,24 @@ def 채널저장(d):
         if f is s is r is None: continue
         db.run("DELETE FROM 채널기록 WHERE 병원ID=? AND 플랫폼=? AND 날짜=?", d["병원ID"], p, db.today())      # 같은 날 다시 넣으면 고쳐 쓴다
         db.add("채널기록", 병원ID=d["병원ID"], 플랫폼=p, 날짜=db.today(), 친구수=f, 평점=s, 리뷰수=r, 등록=db.stamp(), 등록자=g.user["이름"])
+
+
+@todo
+def 입점저장(d):
+    clinic(d["병원ID"])
+    new = []
+    for p, v in d["값"].items():
+        state = v.get("상태")
+        if p not in seed.LISTED: continue
+        n = number(v.get("이벤트"), f"{p} 이벤트 수", 9999)
+        if state not in ("입점", "없음"):
+            if n is not None: raise Stop(f"{p}에 입점했는지 먼저 골라 주세요")
+            continue                                                 # 고르지 않은 앱은 지난 값과 확인일을 그대로 둔다
+        if state == "없음" and n: raise Stop(f"{p}에 없는 병원은 이벤트 수를 비워 주세요")
+        if isinstance(n, float): raise Stop(f"{p} 이벤트 수를 확인해 주세요")
+        new.append((p, state, n if state == "입점" else None))
+    if not new: raise Stop("확인한 앱의 상태를 골라 주세요")
+    for p, state, n in new: db.add("입점", 병원ID=d["병원ID"], 플랫폼=p, 상태=state, 이벤트=n, 확인일=db.today(), 등록=db.stamp(), 등록자=g.user["이름"])
 
 
 @todo
@@ -400,12 +419,13 @@ def export():
         ws.freeze_panes = "A3"
         ws.auto_filter.ref = f"A2:{get_column_letter(len(head))}{ws.max_row}"
         for i in range(len(head)): ws.column_dimensions[get_column_letter(i + 1)].width = widths[i] if i < len(widths) else 14
-    sheet("가격 비교", ["분류", "시술", "기준", "병원", "표시 가격", "VAT", "비교 최저", "비교 최고", "정가", "조건", "종료일", "상태", "판정", "출처", "확인일"],
-          [x for p in b["가격"] for x in ([[p["분류"], p["이름"], p["기준"], "멜로우", p["멜로우"]["표시"], "별도", p["멜로우"]["값"], p["멜로우"]["값"], None, "", None, "진행", "", p["멜로우"]["근거"], None]] if p["멜로우"] else []) +
-           [[p["분류"], p["이름"], p["기준"], r["이름"], r["표시"], r["VAT"], r["낮"], r["높"], r["정가"], r["조건"], r["종료"], r["상태"], r["비교"], r["출처"], r["확인일"]] for r in p["목록"]]], (10, 26, 18, 12, 12, 8, 12, 12, 12, 30, 12, 8, 10, 50, 12))
+    sheet("가격 비교", ["분류", "시술", "기준", "병원", "표시 가격", "VAT", "비교 최저", "비교 최고", "정가", "조건", "종료일", "상태", "판정", "출처", "확인일", "마취비", "사후관리비"],
+          [x for p in b["가격"] for x in ([[p["분류"], p["이름"], p["기준"], "멜로우", p["멜로우"]["표시"], p["멜로우"]["VAT"], p["멜로우"]["값"], p["멜로우"]["값"], p["멜로우"].get("정가"), p["멜로우"].get("조건") or "", p["멜로우"].get("종료"), "진행", "", p["멜로우"]["근거"], None, p["멜로우"].get("마취"), p["멜로우"].get("관리")]] if p["멜로우"] else []) +
+           [[p["분류"], p["이름"], p["기준"], r["이름"], r["표시"], r["VAT"], r["낮"], r["높"], r["정가"], r["조건"], r["종료"], r["상태"], r["비교"], r["출처"], r["확인일"], r["마취"], r["관리"]] for r in p["목록"]]], (10, 26, 18, 12, 12, 8, 12, 12, 12, 30, 12, 8, 10, 50, 12))
     sheet("진료시간", ["병원", "묶음", *rules.DAYS, "점심", "확인일", "메모"], [[c["이름"], c["묶음"], *["모름" if h is None else "휴진" if not h[0] else f"{h[0]}~{h[1]}" for h in c["시간"]], c["점심"], c["시간확인"], c["메모"]] for c in b["병원"]], (26, 14))
     names = {c["병원ID"]: c["이름"] for c in db.rows("SELECT * FROM 병원")}
     sheet("친구·리뷰 기록", ["날짜", "병원", "플랫폼", "친구 수", "평점", "리뷰 수", "입력"], [[r["날짜"], names.get(r["병원ID"]), r["플랫폼"], r["친구수"], r["평점"], r["리뷰수"], r["등록자"]] for r in db.rows("SELECT * FROM 채널기록 ORDER BY 날짜 DESC, 번호")], (12, 26))
+    sheet("앱 입점", ["병원", "앱", "상태", "이벤트 수", "확인일"], [[names[c["병원ID"]], p, v["상태"], v["이벤트"], v["확인일"]] for c in b["입점"]["목록"] for p, v in zip(b["입점"]["앱"], c["값"]) if v], (26, 12))
     sheet("수가표", ["분류", "묶음", "이름", "구분", "가격(VAT 별도)", "비고"], [i[:6] for i in b["수가표"]["항목"]], (14, 30, 34, 22, 16, 18))
     sheet("상권 기록", ["장소", "시각", "혼잡도", "인구 최소", "인구 최대", "결제 수준", "결제 건수", "결제 최소", "결제 최대"], [list(r.values()) for r in db.rows("SELECT 장소, 시각, 혼잡도, 인구최소, 인구최대, 결제수준, 결제건수, 결제최소, 결제최대 FROM 상권기록 ORDER BY 시각 DESC LIMIT 20000")], (10, 18))
     sheet("지정 위치 병원", ["위치", "병원", "거리(m)", "피부과의원(전문의)", "종별", "의사 수", "개원일", "주소"], [[p["이름"], h["이름"], h["거리"], "예" if h["전문의"] else "", h["종별"], h["의사"], h["개원"], h["주소"]] for p in b["위치"] if p["병원"] for h in p["병원"]["목록"]], (12, 30, 10, 18, 10, 10, 12, 50))

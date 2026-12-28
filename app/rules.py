@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from statistics import median
 
 import holidays
@@ -103,18 +104,19 @@ def prices(limit=0.1):
         src, mine = listed.get(it["수가표키"]), None
         own = latest.get((ME, it["시술ID"]))
         if own and own["이벤트가"] and price_state(own) == "진행":
-            mine = dict(표시=own["이벤트가"], 값=with_vat(own["이벤트가"], own["VAT"])[1], 근거="멜로우 이벤트" + (f", {day_ko(own['종료일'])}까지" if own["종료일"] else ""), 조건=own["조건"])
+            mine = dict(표시=own["이벤트가"], 값=with_vat(own["이벤트가"], own["VAT"])[1], 근거="멜로우 이벤트" + (f", {day_ko(own['종료일'])}까지" if own["종료일"] else ""), 조건=own["조건"],
+                        이벤트=True, 정가=own["정가"], VAT=own["VAT"], 시작=own["시작일"], 종료=own["종료일"], 마취=own["마취"], 관리=own["관리"])
         elif src:
             p, k = src["price"] * it["곱"], it["곱"]
             how = f" × {k:g}" if k > 1 else f" ÷ {round(1 / k)}" if k < 1 else ""
-            mine = dict(표시=round(p), 값=with_vat(p, src["vat"])[1], 근거=f"수가표 {book['판']} {src['name']}{' ' + src['unit'] if src['unit'] else ''} {src['price']:,}원{how}")
+            mine = dict(표시=round(p), 값=with_vat(p, src["vat"])[1], 근거=f"수가표 {book['판']} {src['name']}{' ' + src['unit'] if src['unit'] else ''} {src['price']:,}원{how}", VAT=src["vat"])
         rivals = []
         for (cid, iid), r in latest.items():
             if iid != it["시술ID"] or cid == ME or cid not in names or not r["이벤트가"]: continue
             lo, hi = with_vat(r["이벤트가"], r["VAT"])
             st = price_state(r)
             rivals.append(dict(병원ID=cid, 이름=names[cid], 낮=lo, 높=hi, 표시=r["이벤트가"], 정가=r["정가"], VAT=r["VAT"], 조건=r["조건"], 시작=r["시작일"], 종료=r["종료일"],
-                               출처=r["출처"], 확인일=r["확인일"], 상태=st, 비교=judge(mine["값"], lo, hi, limit) if mine and st == "진행" else ""))
+                               출처=r["출처"], 확인일=r["확인일"], 마취=r["마취"], 관리=r["관리"], 상태=st, 비교=judge(mine["값"], lo, hi, limit) if mine and st == "진행" else ""))
         rivals.sort(key=lambda r: (r["상태"] != "진행", r["낮"]))
         live, stat = [r for r in rivals if r["상태"] == "진행"], None
         if live:
@@ -201,6 +203,15 @@ def channels():
     return out
 
 
+def listings():
+    """병원마다 피부 앱에 등록했는지, 이벤트를 몇 개 하는지. 가장 나중에 확인한 값을 쓴다"""
+    last = {(r["병원ID"], r["플랫폼"]): r for r in db.rows("SELECT * FROM 입점 ORDER BY 번호")}
+    old = int(db.get("신선도_입점"))
+    slim = lambda r: r and dict(상태=r["상태"], 이벤트=r["이벤트"], 확인일=r["확인일"], 오래됨=age(r["확인일"]) > old)
+    return dict(앱=seed.LISTED, 목록=[dict(병원ID=c["병원ID"], 이름=c["짧은이름"], 값=[slim(last.get((c["병원ID"], p))) for p in seed.LISTED])
+                                  for c in db.rows("SELECT * FROM 병원 WHERE 비교=1 ORDER BY 순서")])
+
+
 def apps():
     out = []
     for a in db.rows("SELECT * FROM 앱 ORDER BY 순서"):
@@ -242,12 +253,12 @@ def sentences(cl, pr, ch, mk):
         why = lambda p: [title(p), f"멜로우 {won(p['멜로우']['값'])} · 최저 {span(*p['통계']['최저'])}"]
         high = sorted((p for p in done if p["통계"]["판정"] == "비쌈"), key=lambda p: -p["통계"]["배수"][0])
         low = sorted((p for p in done if p["통계"]["판정"] == "저렴"), key=lambda p: p["통계"]["배수"][0])
-        if high: say(2, "비쌈", f"비교한 시술 {len(done)}개 중 {len(high)}개가 주변 중간값보다 비쌉니다.", [why(p) for p in high] + [["참고", "주변은 대부분 이벤트 가격이고, 멜로우는 수가표 가격입니다"]], "가격", "high")
+        if high: say(2, "비쌈", f"비교한 시술 {len(done)}개 중 {len(high)}개가 주변 보통 가격보다 비쌉니다.", [why(p) for p in high] + [["참고", "주변은 대부분 이벤트 가격이고, 멜로우는 수가표 가격입니다"]], "가격", "high")
         for p in high[:2]:
             s = p["통계"]
             x = f"{s['배수'][0]:.1f}" if f"{s['배수'][0]:.1f}" == f"{s['배수'][1]:.1f}" else f"{s['배수'][0]:.1f}~{s['배수'][1]:.1f}"
             say(2, "비쌈", f"{josa(title(p))} 멜로우 {won(p['멜로우']['값'])}, 가장 싼 {s['최저병원']} {span(*s['최저'])}입니다. {x}배 차이입니다.", [[r["이름"], span(r["낮"], r["높"]) + (f" · {r['조건']}" if r["조건"] else "")] for r in p["목록"] if r["상태"] == "진행"], "가격", f"high-{p['id']}")
-        if low: say(2, "저렴", f"{josa(', '.join(title(p) for p in low))} 주변 중간값보다 저렴합니다." if len(low) <= 2 else f"시술 {len(low)}개는 주변 중간값보다 저렴합니다.", [why(p) for p in low], "가격", "low")
+        if low: say(2, "저렴", f"{josa(', '.join(title(p) for p in low))} 주변 보통 가격보다 저렴합니다." if len(low) <= 2 else f"시술 {len(low)}개는 주변 보통 가격보다 저렴합니다.", [why(p) for p in low], "가격", "low")
     if 3 in on:
         week = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
         for r in db.rows("SELECT i.*, b.짧은이름 FROM 변경이력 i JOIN 병원 b USING(병원ID) WHERE i.상태='반영' AND i.처리시각>? AND i.자료 LIKE '%시술ID%' ORDER BY i.번호 DESC LIMIT 5", week):
@@ -286,6 +297,12 @@ def sentences(cl, pr, ch, mk):
     return sorted(out, key=lambda s: rank[s["등급"]])
 
 
+def unni():
+    """강남언니 공개 화면을 사람이 시켜서 한 번 읽고 정리한 자료. 앱이 스스로 읽으러 가지 않는다"""
+    p = Path(__file__).with_name("강남언니.json")
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
 def everything(user=None):
     """아이폰 화면에 보내는 자료 한 묶음"""
     now = db.now()
@@ -294,7 +311,7 @@ def everything(user=None):
     base = next((p for p in pl if p["기준"]), None)
     mk = base and base["상권"]
     voted = {r["규칙"]: r for r in db.rows("SELECT 규칙, sum(도움) 도움, count(*) 전체 FROM 평가 GROUP BY 규칙")}
-    return dict(시각=db.stamp(), 요일=now.weekday(), 공휴일=holiday(now.date()), 병원=cl, 가격=pr, 채널=ch, 위치=pl, 앱=apps(), 네이버=naver(), 수가표=book_view(), 문장=sentences(cl, pr, ch, mk),
+    return dict(시각=db.stamp(), 요일=now.weekday(), 공휴일=holiday(now.date()), 병원=cl, 가격=pr, 채널=ch, 위치=pl, 앱=apps(), 입점=listings(), 강남언니=unni(), 네이버=naver(), 수가표=book_view(), 문장=sentences(cl, pr, ch, mk),
                 대기=[dict(r, 자료=load(r["자료"])) for r in db.rows("SELECT i.*, b.짧은이름 FROM 변경이력 i LEFT JOIN 병원 b USING(병원ID) WHERE i.상태='대기' ORDER BY i.항목='홈페이지 문구', i.번호 DESC LIMIT 30")],
                 이력=db.rows("SELECT i.번호, i.시각, i.항목, i.이전값, i.새값, i.주소, i.상태, i.처리자, b.짧은이름 FROM 변경이력 i LEFT JOIN 병원 b USING(병원ID) WHERE i.상태<>'대기' ORDER BY i.번호 DESC LIMIT 60"),
                 규칙=[dict(r, 평가=voted.get(r["번호"])) for r in db.rows("SELECT * FROM 규칙 ORDER BY 번호")], 플랫폼={k: v for k, v in seed.PLATFORMS.items()}, 링크=[[*k, v] for k, v in seed.LINKS.items()])

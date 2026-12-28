@@ -121,8 +121,24 @@ maypure|모두닥||8.2|10|44
 # 주 1회 직접 입력하는 곳: 이름 → 찾아가는 주소({q}=병원 이름)
 G = "https://www.google.com/search?q="
 PLATFORMS = {"카카오톡": "https://search.naver.com/search.naver?query={q}+카카오톡+채널", "구글": "https://www.google.com/maps/search/?api=1&query={q}",
-             "네이버": "https://m.map.naver.com/search2/search.naver?query={q}", "강남언니": G + "강남언니+{q}",
+             "네이버": "https://m.map.naver.com/search2/search.naver?query={q}", "강남언니": "https://unni.app/search?q={q}",
              "바비톡": G + "바비톡+{q}", "여신티켓": G + "여신티켓+{q}"}
+# 피부 앱 입점 현황. 병원ID | 앱 | 상태(입점/없음) | 이벤트 수.  2026-12-28에 강남언니에서 병원 이름으로 직접 검색해 본 결과
+LISTED = ["강남언니", "바비톡", "여신티켓"]
+LISTING_DAY = "2026-12-28"
+LISTINGS = """
+mellow|강남언니|없음|
+uni|강남언니|입점|0
+drevers|강남언니|없음|
+toxnfill|강남언니|없음|
+lizon|강남언니|없음|
+maypure|강남언니|없음|
+forever|강남언니|없음|
+generis|강남언니|없음|
+cnp|강남언니|없음|
+ijiham|강남언니|없음|
+whozwho|강남언니|없음|
+"""
 LINKS = {("mellow", "카카오톡"): "https://pf.kakao.com/_EwwZn", ("uni", "카카오톡"): "https://place.map.kakao.com/374954757"}
 APPS = [(1035105027, "강남언니"), (757934825, "바비톡"), (1228558605, "여신티켓")]     # 앱스토어 번호
 

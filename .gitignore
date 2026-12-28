@@ -1,6 +1,7 @@
 # 병원 내부 자료: 공개 저장소에 올리지 않는다
 내부자료/
 app/수가표.txt
+app/강남언니.json
 *.pdf
 *.xlsx
 data/
